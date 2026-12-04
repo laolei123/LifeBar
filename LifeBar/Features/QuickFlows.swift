@@ -99,19 +99,6 @@ struct CheckInScreen: View {
     }
 }
 
-struct Phase3Placeholder: View {
-    @Environment(\.dismiss) private var dismiss
-    let title: String
-    let symbol: String
-    let detail: String
-    var body: some View {
-        NavigationStack {
-            ContentUnavailableView("Coming in Phase 3", systemImage: symbol, description: Text(detail))
-                .navigationTitle(title).toolbar { Button("Done") { dismiss() } }
-        }
-    }
-}
-
 @MainActor
 struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
@@ -133,12 +120,13 @@ struct SettingsScreen: View {
                     Button("Seed / Reset Sample Data") { confirmReset = true }
                     Text("Replaces sample batches only. Your own items are kept.").font(.caption).foregroundStyle(.secondary)
                 }
+                AISettingsSection()
                 Section("LifeBar Pro") {
                     Label("Pro Subscription · Coming later", systemImage: "sparkles")
                     Text("No purchase is available in this version.").font(.caption).foregroundStyle(.secondary)
                 }
                 Section("About") {
-                    Text("LifeBar · Phase 2")
+                    Text("LifeBar · Phase 3B")
                     Text("Local-first. No account needed.").foregroundStyle(.secondary)
                     Text("Recorded values use USD. Dates are reminders, not safety assessments.").font(.caption)
                 }

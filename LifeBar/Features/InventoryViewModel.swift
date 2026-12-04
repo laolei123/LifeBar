@@ -8,6 +8,7 @@ final class InventoryViewModel {
     struct Toast: Identifiable { let id = UUID(); let message: String }
     private(set) var items: [ItemSnapshot] = []
     private(set) var history: [HistoryRecord] = []
+    private(set) var undoneAIRequests: Set<UUID> = []
     var errorMessage: String?
     var toast: Toast?
     @ObservationIgnored private var container: ModelContainer?
@@ -34,6 +35,7 @@ final class InventoryViewModel {
             let records = try HistoryRecord.load(items: loaded, logs: logs)
             items = loaded
             history = records
+            undoneAIRequests = Set(logs.filter(\.undone).compactMap(\.requestID))
         }
         catch { errorMessage = error.localizedDescription }
     }
@@ -53,6 +55,21 @@ final class InventoryViewModel {
     @discardableResult
     func open(_ item: ItemSnapshot) -> Bool {
         run(message: "Opened countdown started") { try $0.open(id: item.id) }
+    }
+
+    func hasAIRequest(_ id: UUID) -> Bool {
+        guard let container else { return false }
+        do { return try ModelContext(container).fetchCount(FetchDescriptor<OperationLog>(predicate: #Predicate { $0.requestID == id })) > 0 }
+        catch { errorMessage = error.localizedDescription; return false }
+    }
+
+    @discardableResult
+    func performAI(_ command: ItemOperations.Command, requestID: UUID, message: String) -> Bool {
+        run(message: message) { _ = try $0.execute(command, requestID: requestID) }
+    }
+    @discardableResult
+    func patchAI(id: UUID, patch: ItemOperations.Patch, requestID: UUID) -> Bool {
+        run(message: "Item updated") { try $0.applyPatch(id: id, patch: patch, requestID: requestID) }
     }
 
     private func run(message: String, action: (ItemOperations) throws -> Void) -> Bool {

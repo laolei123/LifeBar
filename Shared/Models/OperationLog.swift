@@ -3,6 +3,7 @@ import SwiftData
 
 struct ItemSnapshot: Codable, Equatable, Sendable {
     var id: UUID
+    var sourceMetadata: Data?
     var quantity: Double
     var storageLocationRaw: String
     var dateBasisRaw: String
@@ -25,6 +26,7 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
 
     init(_ item: TrackedItem) {
         id = item.id
+        sourceMetadata = item.sourceMetadata
         quantity = item.quantity
         storageLocationRaw = item.storageLocationRaw
         dateBasisRaw = item.dateBasisRaw
@@ -47,12 +49,13 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case id, quantity, storageLocationRaw, dateBasisRaw, name, categoryRaw, lifeBarTypeRaw, icon, createdAt, expiryDate, cycleDays, estimatedPrice, statusRaw, isFrozen, frozenAt, isUnopened, openedLifespanDays, photoData, resolvedAt, isSample
+        case id, sourceMetadata, quantity, storageLocationRaw, dateBasisRaw, name, categoryRaw, lifeBarTypeRaw, icon, createdAt, expiryDate, cycleDays, estimatedPrice, statusRaw, isFrozen, frozenAt, isUnopened, openedLifespanDays, photoData, resolvedAt, isSample
     }
 
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         id = try values.decode(UUID.self, forKey: .id)
+        sourceMetadata = try values.decodeIfPresent(Data.self, forKey: .sourceMetadata)
         quantity = try values.decodeIfPresent(Double.self, forKey: .quantity) ?? 1
         storageLocationRaw = try values.decodeIfPresent(String.self, forKey: .storageLocationRaw) ?? StorageLocation.fridge.rawValue
         dateBasisRaw = try values.decodeIfPresent(String.self, forKey: .dateBasisRaw) ?? DateBasis.estimated.rawValue
@@ -76,6 +79,7 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
 
     func apply(to item: TrackedItem) {
         item.id = id
+        item.sourceMetadata = sourceMetadata
         item.quantity = quantity
         item.storageLocationRaw = storageLocationRaw
         item.dateBasisRaw = dateBasisRaw
@@ -108,6 +112,8 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
 @Model
 final class OperationLog {
     @Attribute(.unique) var id: UUID
+    var requestID: UUID?
+    var resolution: Data?
     var kind: String
     var itemID: UUID?
     var timestamp: Date
@@ -116,8 +122,10 @@ final class OperationLog {
     var undone: Bool
     var sequence: Int
 
-    init(kind: String, itemID: UUID?, timestamp: Date, before: Data?, after: Data?, sequence: Int) {
+    init(kind: String, itemID: UUID?, timestamp: Date, before: Data?, after: Data?, sequence: Int, requestID: UUID? = nil, resolution: Data? = nil) {
         self.id = UUID()
+        self.requestID = requestID
+        self.resolution = resolution
         self.kind = kind
         self.itemID = itemID
         self.timestamp = timestamp

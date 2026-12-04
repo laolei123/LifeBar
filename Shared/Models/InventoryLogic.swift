@@ -88,7 +88,7 @@ struct HistoryRecord: Identifiable {
         var records: [HistoryRecord] = []
         let decoder = JSONDecoder()
         for log in logs where !log.undone && (log.kind == "Consume" || log.kind == "Discard") {
-            if let after = log.after {
+            if let after = log.resolution ?? log.after {
                 records.append(HistoryRecord(id: log.id, item: try decoder.decode(ItemSnapshot.self, from: after)))
             }
         }

@@ -5,12 +5,22 @@ import SwiftData
 /// Pass value snapshots across actor boundaries, never SwiftData model objects.
 @MainActor
 final class ItemOperations {
-    enum Failure: Error { case missingItem, invalidState, invalidInput, undoConflict }
+    enum Failure: LocalizedError {
+        case missingItem, invalidState, invalidInput, undoConflict
+        var errorDescription: String? {
+            switch self {
+            case .missingItem: "This batch is no longer available."
+            case .invalidState: "The batch's current state does not support this action."
+            case .invalidInput: "Check the name, quantity, value and tracking dates. Quantity cannot exceed the remaining batch."
+            case .undoConflict: "This item changed after the recorded action. Undo did not overwrite it."
+            }
+        }
+    }
     enum Command {
         case add(ItemSnapshot)
         case update(ItemSnapshot)
-        case consume(UUID)
-        case discard(UUID)
+        case consume(UUID, quantity: Double? = nil)
+        case discard(UUID, quantity: Double? = nil)
         case reset(UUID)
         case query
     }
@@ -57,9 +67,14 @@ final class ItemOperations {
 
     /// Query is logged but read-only; Undo acknowledges it without changing items.
     @discardableResult
-    func execute(_ command: Command, at now: Date = .now) throws -> [ItemSnapshot] {
+    func execute(_ command: Command, at now: Date = .now, requestID: UUID? = nil) throws -> [ItemSnapshot] {
         do {
             guard now.timeIntervalSinceReferenceDate.isFinite else { throw Failure.invalidInput }
+            if let requestID {
+                let prior = try context.fetch(FetchDescriptor<OperationLog>(predicate: #Predicate { $0.requestID == requestID }))
+                if !prior.isEmpty { return try context.fetch(FetchDescriptor<TrackedItem>()).map(ItemSnapshot.init) }
+            }
+            var resolution: ItemSnapshot?
             var before: ItemSnapshot?
             var item: TrackedItem?
             let kind: String
@@ -78,20 +93,28 @@ final class ItemOperations {
                 before = ItemSnapshot(existing)
                 snapshot.apply(to: existing)
                 item = existing
-            case .consume(let id), .discard(let id):
+            case .consume(let id, let quantity), .discard(let id, let quantity):
                 let existing = try find(id)
-                guard existing.status == .active else { throw Failure.invalidState }
+                guard existing.status == .active, now >= existing.createdAt else { throw Failure.invalidState }
+                let requested = quantity ?? existing.quantity
+                guard requested.isFinite, requested > 0 else { throw Failure.invalidInput }
+                // Treat representational subtraction noise as the remaining whole
+                // quantity (e.g. 0.3 - 0.1 followed by consume 0.2).
+                let tolerance = max(existing.quantity.ulp, requested.ulp) * 4
+                guard requested <= existing.quantity || requested - existing.quantity <= tolerance else { throw Failure.invalidInput }
+                let amount = abs(requested - existing.quantity) <= tolerance ? existing.quantity : requested
                 before = ItemSnapshot(existing)
-                if case .consume = command {
-                    kind = "Consume"
-                    existing.status = .consumed
-                } else {
-                    kind = "Discard"
-                    existing.status = .discarded
-                }
-                existing.resolvedAt = now
-                existing.isFrozen = false
-                existing.frozenAt = nil
+                if case .consume = command { kind = "Consume" } else { kind = "Discard" }
+                var event = ItemSnapshot(existing)
+                event.quantity = amount
+                event.estimatedPrice = existing.estimatedPrice * (amount / existing.quantity)
+                event.statusRaw = kind == "Consume" ? ItemStatus.consumed.rawValue : ItemStatus.discarded.rawValue
+                event.resolvedAt = now; event.isFrozen = false; event.frozenAt = nil
+                resolution = event
+                if amount < existing.quantity {
+                    existing.quantity -= amount
+                    existing.estimatedPrice = max(0, existing.estimatedPrice - event.estimatedPrice)
+                } else { event.apply(to: existing) }
                 item = existing
             case .reset(let id):
                 kind = "Reset"
@@ -114,7 +137,8 @@ final class ItemOperations {
             let log = OperationLog(kind: kind, itemID: item?.id, timestamp: now,
                                    before: try before.map { try encoder.encode($0) },
                                    after: try after.map { try encoder.encode($0) },
-                                   sequence: try nextSequence())
+                                   sequence: try nextSequence(), requestID: requestID,
+                                   resolution: try resolution.map { try encoder.encode($0) })
             context.insert(log)
             let result = try context.fetch(FetchDescriptor<TrackedItem>(sortBy: [SortDescriptor(\.name)]))
                 .map(ItemSnapshot.init)
@@ -187,5 +211,37 @@ final class ItemOperations {
         // Opening cannot extend the sealed expiry.
         snapshot.expiryDate = min(item.expiryDate, now.addingDays(days))
         try execute(.update(snapshot), at: now)
+    }
+}
+
+
+extension ItemOperations {
+    struct Patch: Sendable {
+        var name: String?
+        var quantity: Double?
+        var location: StorageLocation?
+        var frozen: Bool?
+    }
+    func applyPatch(id: UUID, patch: Patch, at now: Date = .now, requestID: UUID? = nil) throws {
+        let item = try find(id)
+        var value = ItemSnapshot(item)
+        if let name = patch.name { value.name = name }
+        if let quantity = patch.quantity { value.quantity = quantity }
+        if let location = patch.location { value.storageLocationRaw = location.rawValue }
+        if let frozen = patch.frozen, frozen != item.isFrozen {
+            guard item.lifeBarType == .expiry, item.status == .active else { throw Failure.invalidState }
+            if frozen {
+                guard now >= item.createdAt, now < item.expiryDate else { throw Failure.invalidState }
+                value.frozenAt = now
+            } else if let start = item.frozenAt {
+                guard now >= start else { throw Failure.invalidInput }
+                let elapsed = now.timeIntervalSince(start)
+                value.createdAt = item.createdAt.addingTimeInterval(elapsed)
+                value.expiryDate = item.expiryDate.addingTimeInterval(elapsed)
+                value.frozenAt = nil
+            }
+            value.isFrozen = frozen
+        }
+        try execute(.update(value), at: now, requestID: requestID)
     }
 }

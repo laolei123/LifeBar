@@ -22,6 +22,7 @@ final class TrackedItem {
     @Attribute(.unique) var id: UUID = UUID()
     var lifeBarTypeRaw: String = LifeBarType.expiry.rawValue
     var name: String = ""
+    var sourceMetadata: Data?
     var quantity: Double = 1
     var storageLocationRaw: String = StorageLocation.fridge.rawValue
     var dateBasisRaw: String = DateBasis.estimated.rawValue

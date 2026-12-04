@@ -7,6 +7,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var theme = ThemeManager()
     @State private var store = InventoryViewModel()
+    @State private var ai = AIEnvironment()
     @State private var route: SheetRoute?
     private let seedOnLaunch: Bool
 
@@ -64,8 +65,8 @@ struct RootView: View {
                 case .presets: PresetScreen()
                 case .settings: SettingsScreen()
                 case .checkIn: CheckInScreen()
-                case .camera: Phase3Placeholder(title: "Snap", symbol: "camera", detail: "Receipt scanning and photos are coming in Phase 3.")
-                case .voice: Phase3Placeholder(title: "Say", symbol: "mic", detail: "Voice entry is coming in Phase 3.")
+                case .camera: CaptureScreen()
+                case .voice: VoiceScreen()
                 }
             }
             .font(theme.textFont).fontDesign(theme.isPixel ? .monospaced : .default).tint(theme.accent)
@@ -74,9 +75,9 @@ struct RootView: View {
             ), actions: { Button("OK") { store.errorMessage = nil } },
                message: { Text(store.errorMessage ?? "Please try again.") })
             .safeAreaInset(edge: .bottom) { UndoNotice() }
-            .environment(theme).environment(store)
+            .environment(theme).environment(store).environment(ai)
         }
-        .environment(theme).environment(store)
+        .environment(theme).environment(store).environment(ai)
         .task { store.connect(to: context.container, seed: seedOnLaunch) }
         .onChange(of: scenePhase) { _, phase in if phase == .active { store.reload() } }
         .alert("Could not complete action", isPresented: Binding(
@@ -88,7 +89,7 @@ struct RootView: View {
     private func quickButton(_ title: String, icon: String, route selection: SheetRoute) -> some View {
         Button { route = selection } label: {
             VStack(spacing: 3) { Image(systemName: icon); Text(title).font(.caption) }
-        }.accessibilityLabel(title == "Snap" || title == "Say" ? "\(title), coming in Phase 3" : title)
+        }.accessibilityLabel(title)
     }
 }
 

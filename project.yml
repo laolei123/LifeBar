@@ -30,6 +30,7 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.leisir.lifebar
+        com.apple.developer.devicecheck.appattest-environment: "$(APP_ATTEST_ENVIRONMENT)"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.leisir.lifebar
@@ -38,9 +39,17 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "LifeBar uses the microphone for on-device voice commands."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "LifeBar transcribes voice commands on device so you can review them before applying changes."
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "LifeBar imports only the photos you select to read product labels and receipts."
         INFOPLIST_KEY_NSCameraUsageDescription: "LifeBar uses the camera to scan receipts and snap leftovers so you don't have to type."
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
         ENABLE_PREVIEWS: YES
+      configs:
+        Debug:
+          APP_ATTEST_ENVIRONMENT: development
+        Release:
+          APP_ATTEST_ENVIRONMENT: production
 
   LifeBarTests:
     type: bundle.unit-test

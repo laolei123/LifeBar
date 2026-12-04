@@ -1,4 +1,4 @@
-# LifeBar — Phase 2
+# LifeBar — Phase 3B
 
 Local-first SwiftUI + SwiftData iPhone app (iOS 17+, Xcode 16+). No login or network service is needed for Phase 1. AI and purchase configuration are placeholders and are not invoked.
 
@@ -20,6 +20,8 @@ Shared/Seed/                      Four sample items; safe seed/clear handling
 LifeBarTests/                     Core, date, operation and Phase 2 XCTest suites
 scripts/                         Configuration and Swift grammar checks
 PHASE2.md                         UI architecture and Mac acceptance checklist
+PHASE3B.md                        Capture, voice, API/auth contracts and verification
+worker/                          Phase 3A backend contracts and tests
 AUDIT.md                          Findings, decisions, verification limits
 ```
 
@@ -48,9 +50,13 @@ xcodebuild test \
 
 `test` builds the app and tests before running XCTest. To build separately, use the same invocation with `build` instead of `test`, omitting `-resultBundlePath`. For a device build, configure `DEVELOPMENT_TEAM` in `project.yml`, register `com.leisir.lifebar` and `group.com.leisir.lifebar`, and enable the App Group on the App ID. Simulator storage availability and the demo still require manual verification. Generated projects and test results are ignored by Git.
 
+## Camera, OCR and voice/text
+
+Phase 3B replaces Snap/Say placeholders with AVFoundation capture, multi-photo import, on-device Vision OCR, recoverable review drafts, on-device Speech/text commands and the Worker API client. See [PHASE3B.md](PHASE3B.md) for file descriptions, privacy entries, authentication setup, 15 added XCTest methods and physical-device acceptance checks. Cloud parsing requires a deployed Worker plus a trusted Apple enrollment/challenge verifier; local OCR and drafts remain usable when unavailable. Configure origins/secret in the AI developer settings. No widget or StoreKit paywall is implemented.
+
 ## UI and shared behavior
 
-See [PHASE2.md](PHASE2.md) for the full feature/file map and Mac acceptance checklist. Minimalist and Retro Pixel use the same screens, inventory coordinator and Phase 1 operation service. Today prioritizes urgent batches; My Items provides search, filters and add/edit; History preserves resolution events through later cycle resets. Global Camera and Voice entries are Phase 3 placeholders. No AI calls, camera/microphone capture, widget extension or purchase flow is included.
+See [PHASE2.md](PHASE2.md) for the full feature/file map and Mac acceptance checklist. Minimalist and Retro Pixel use the same screens, inventory coordinator and Phase 1 operation service. Today prioritizes urgent batches; My Items provides search, filters and add/edit; History preserves resolution events through later cycle resets. Camera and Voice now use the Phase 3B flows. No widget extension or purchase flow is included.
 
 Progress is date-derived and clamped; expiry never auto-resolves or deletes an item. Freeze pauses time; thaw shifts dates by the paused duration. Opened dates cannot extend the prior deadline. Labels explicitly distinguish product-label expiry, estimated expiry, cycle due and paused countdowns. Quantity and location are persisted and included in Undo. Batch values and monthly totals are explicitly USD, and samples are excluded.
 
