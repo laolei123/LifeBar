@@ -1,0 +1,23 @@
+name = "lifebar-worker"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+PRIMARY_MODEL = "gemini-2.5-flash"
+FALLBACK_MODEL = "gpt-4o-mini"
+PROVIDER_TIMEOUT_MS = "5000"
+AI_DEADLINE_MS = "12000"
+APPLE_VERIFIER_URL = ""
+
+[[kv_namespaces]]
+binding = "QUOTA_KV"
+id = "REPLACE_WITH_QUOTA_KV_NAMESPACE_ID"
+
+[[durable_objects.bindings]]
+name = "QUOTA_COORDINATOR"
+class_name = "QuotaCoordinator"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuotaCoordinator"]

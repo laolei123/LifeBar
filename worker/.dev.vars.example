@@ -1,0 +1,8 @@
+# Never commit .dev.vars. Set production values with wrangler secret put.
+GEMINI_API_KEY=replace-me
+OPENAI_API_KEY=replace-me
+APP_SHARED_SECRET=replace-with-a-long-random-secret
+# Authenticates Worker -> your trusted Apple verification service.
+APPLE_VERIFIER_SECRET=replace-me
+# Set APPLE_VERIFIER_URL to the HTTPS service URL in wrangler.toml.
+# The verifier must validate App Attest/replay binding AND StoreKit entitlements.
