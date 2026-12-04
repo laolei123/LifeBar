@@ -1,0 +1,14 @@
+.DS_Store
+*.xcuserstate
+xcuserdata/
+DerivedData/
+build/
+TestResults/
+*.xcresult
+*.ipa
+*.dSYM/
+*.dSYM.zip
+.build/
+.swiftpm/
+LifeBar.xcodeproj/
+*.zip
