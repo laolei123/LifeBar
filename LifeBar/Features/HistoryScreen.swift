@@ -7,6 +7,7 @@ struct HistoryScreen: View {
     let now: Date
     @State private var month = Date.now
     @State private var status = "All"
+    @State private var sharePayload: ShareCardPayload?
 
     private var entries: [HistoryRecord] {
         let interval = Calendar.current.dateInterval(of: .month, for: month)
@@ -38,6 +39,9 @@ struct HistoryScreen: View {
                         Text("Recorded batch values, not cash savings. Samples are excluded.")
                             .font(.caption).foregroundStyle(.secondary)
                     }.themeCard()
+                    Button("Share monthly receipt", systemImage: "receipt") {
+                        sharePayload = .monthly(records: store.history, month: month)
+                    }
                     Picker("History filter", selection: $status) {
                         Text("All").tag("All")
                         Text("Consumed").tag("Consumed")
@@ -51,29 +55,29 @@ struct HistoryScreen: View {
                 }
                 ForEach(entries) { record in
                     let item = record.item
-                    if item.status == .discarded {
-                        TombstoneHistoryRow(item: item)
-                            .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    } else {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Label(item.name, systemImage: "checkmark.circle.fill").font(.headline)
-                            Text("Consumed · Qty \(item.quantity.formatted())")
-                            if let date = item.resolvedAt { Text(date, format: .dateTime.month().day().year()).font(.caption) }
-                            Text(item.estimatedPrice, format: .currency(code: "USD")).foregroundStyle(.secondary)
-                            if item.isSample { Text("Sample").font(.caption) }
-                            if item.lifeBarType == .cycle,
-                               let current = store.items.first(where: { $0.id == item.id }), current.status != .active {
-                                Button("Start next cycle", systemImage: "arrow.clockwise") {
-                                    if store.perform(.reset(item.id), message: "Cycle reset") { theme.feedback() }
-                                }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Label(item.name, systemImage: item.status == .consumed ? "checkmark.circle.fill" : "arrow.uturn.forward.circle")
+                            .font(.headline)
+                        Text("\(item.status == .consumed ? "Consumed" : "Discarded") · Qty \(item.quantity.formatted())")
+                        if let date = item.resolvedAt { Text(date, format: .dateTime.month().day().year()).font(.caption) }
+                        Text(item.estimatedPrice, format: .currency(code: "USD")).foregroundStyle(.secondary)
+                        if item.isSample { Text("Sample").font(.caption) }
+                        if let payload = ShareCardPayload.item(record) {
+                            Button("Preview Fun Share Card", systemImage: "square.and.arrow.up") { sharePayload = payload }
+                        }
+                        if item.lifeBarType == .cycle,
+                           let current = store.items.first(where: { $0.id == item.id }), current.status != .active {
+                            Button("Start next cycle", systemImage: "arrow.clockwise") {
+                                if store.perform(.reset(item.id), message: "Cycle reset") { theme.feedback() }
                             }
-                        }.themeCard().listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    }
+                        }
+                    }.themeCard().listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
             }
             .listStyle(.plain).background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("History")
             .onAppear { if month > now { month = now } }
+            .sheet(item: $sharePayload) { ShareCardSheet(payload: $0, initialTheme: theme.theme) }
         }
     }
 
@@ -81,74 +85,4 @@ struct HistoryScreen: View {
         if let first = Calendar.current.dateInterval(of: .month, for: month)?.start,
            let next = Calendar.current.date(byAdding: .month, value: delta, to: first) { month = next }
     }
-}
-
-/// Self-contained, fixed-width artwork: no controls or UI state are exported.
-struct TombstoneCard: View {
-    let content: TombstoneContent
-    let pixel: Bool
-    var body: some View {
-        VStack(spacing: 14) {
-            Image(systemName: pixel ? "gamecontroller.fill" : "leaf.fill").font(.largeTitle)
-            Text(pixel ? "GAME OVER · SHELF EDITION" : "In shelf memory").font(.caption.bold())
-            Text(content.name).font(.title2.bold()).multilineTextAlignment(.center)
-            Text(content.epitaph).font(.subheadline).multilineTextAlignment(.center)
-            if let date = content.date { Text(date, format: .dateTime.month(.abbreviated).day().year()).font(.caption) }
-            Text("LifeBar · A fresh start awaits").font(.caption2)
-        }
-        .fontDesign(pixel ? .monospaced : .default)
-        .padding(24).frame(maxWidth: .infinity)
-        .foregroundStyle(Color(red: 0.2, green: 0.22, blue: 0.3))
-        .background(Color(red: 0.94, green: 0.94, blue: 0.88),
-                    in: RoundedRectangle(cornerRadius: pixel ? 2 : 24))
-        .overlay {
-            RoundedRectangle(cornerRadius: pixel ? 2 : 24)
-                .strokeBorder(Color(red: 0.35, green: 0.3, blue: 0.5), lineWidth: pixel ? 3 : 1)
-        }
-    }
-}
-
-@MainActor
-private struct TombstoneHistoryRow: View {
-    @Environment(ThemeManager.self) private var theme
-    let item: ItemSnapshot
-    @State private var shareImage: Image?
-    @State private var renderFailed = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TombstoneCard(content: TombstoneContent(item: item), pixel: theme.isPixel)
-            HStack {
-                Text(item.isSample ? "Discarded · Sample" : "Discarded · Recorded waste").font(.caption)
-                Spacer()
-                if let shareImage {
-                    ShareLink(item: shareImage, preview: SharePreview("In shelf memory: \(item.name)", image: shareImage)) {
-                        Label("Share card", systemImage: "square.and.arrow.up")
-                    }.font(.subheadline)
-                } else {
-                    Button(renderFailed ? "Retry share preview" : "Prepare share preview") { render() }
-                        .font(.caption)
-                }
-            }
-        }
-        .task(id: theme.theme) { render() }
-    }
-
-    private func render() {
-        shareImage = nil
-        let renderer = ImageRenderer(content: TombstoneCard(content: TombstoneContent(item: item), pixel: theme.isPixel)
-            .frame(width: 340).environment(\.dynamicTypeSize, .large))
-        renderer.scale = 2
-        if let image = renderer.uiImage { shareImage = Image(uiImage: image); renderFailed = false }
-        else { renderFailed = true }
-    }
-}
-
-#Preview("Tombstone · Minimalist") {
-    TombstoneCard(content: TombstoneContent(item: ItemSnapshot(TrackedItem(name: "Forgotten spinach",
-        category: .food, icon: "leafy", lifespanDays: 5))), pixel: false).padding()
-}
-
-#Preview("Tombstone · Retro Pixel") {
-    TombstoneCard(content: TombstoneContent(item: ItemSnapshot(TrackedItem(name: "Forgotten spinach",
-        category: .food, icon: "leafy", lifespanDays: 5))), pixel: true).padding()
 }

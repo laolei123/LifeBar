@@ -126,6 +126,7 @@ struct InventoryRow: View {
 
 @MainActor
 struct UndoNotice: View {
+    @State private var sharePayload: ShareCardPayload?
     @Environment(ThemeManager.self) private var theme
     @Environment(InventoryViewModel.self) private var store
     var body: some View {
@@ -133,6 +134,9 @@ struct UndoNotice: View {
             HStack {
                 Text(toast.message).font(.subheadline)
                 Spacer()
+                if let payload = store.lastShareCard {
+                    Button("Share") { sharePayload = payload }.accessibilityLabel("Preview Fun Share Card")
+                }
                 Button("Undo") { store.undo(); theme.feedback() }.fontWeight(.semibold)
                 Button { store.toast = nil } label: { Image(systemName: "xmark") }
                     .accessibilityLabel("Dismiss notification")
@@ -140,6 +144,7 @@ struct UndoNotice: View {
             .padding(12).background(.regularMaterial, in: RoundedRectangle(cornerRadius: theme.cornerRadius))
             .padding(.horizontal).padding(.vertical, 6)
             .accessibilityElement(children: .contain)
+            .sheet(item: $sharePayload) { ShareCardSheet(payload: $0, initialTheme: theme.theme) }
         }
     }
 }

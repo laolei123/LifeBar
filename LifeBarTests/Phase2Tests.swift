@@ -96,15 +96,6 @@ final class Phase2Tests: XCTestCase {
         XCTAssertEqual(summary.waste, 4)
     }
 
-    func testTombstoneUsesRecordedDiscardDateAndNeutralLanguage() {
-        var value = item(name: "Spinach")
-        value.statusRaw = ItemStatus.discarded.rawValue
-        value.resolvedAt = now
-        let content = TombstoneContent(item: value)
-        XCTAssertEqual(content.name, "Spinach")
-        XCTAssertEqual(content.date, now)
-        XCTAssertEqual(content.epitaph, "Gone from the shelf. Remembered in the fridge.")
-    }
 
     func testPhase1SnapshotsDecodeWithNewFieldDefaults() throws {
         let data = try JSONEncoder().encode(item())

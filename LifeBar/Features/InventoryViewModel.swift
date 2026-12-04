@@ -11,6 +11,7 @@ final class InventoryViewModel {
     private(set) var undoneAIRequests: Set<UUID> = []
     var errorMessage: String?
     var toast: Toast?
+    private(set) var lastShareCard: ShareCardPayload?
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -75,8 +76,10 @@ final class InventoryViewModel {
     private func run(message: String, action: (ItemOperations) throws -> Void) -> Bool {
         guard let container else { return false }
         do {
+            let previous = Set(history.map(\.id))
             try action(ItemOperations(container: container))
             reload()
+            lastShareCard = history.first(where: { !previous.contains($0.id) }).flatMap { ShareCardPayload.item($0) }
             toast = Toast(message: message)
             return true
         } catch {
@@ -90,6 +93,7 @@ final class InventoryViewModel {
         do {
             _ = try ItemOperations(container: container).undo()
             toast = nil
+            lastShareCard = nil
             reload()
         } catch { errorMessage = "Undo could not be completed. \(error.localizedDescription)" }
     }
@@ -110,6 +114,7 @@ final class InventoryViewModel {
             defaults.set(true, forKey: DefaultsKey.didSeedSampleFridge)
             defaults.set(true, forKey: DefaultsKey.isExploringSampleFridge)
             toast = nil
+            lastShareCard = nil
             reload()
         } catch { context.rollback(); errorMessage = error.localizedDescription }
     }

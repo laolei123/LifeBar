@@ -50,6 +50,10 @@ xcodebuild test \
 
 `test` builds the app and tests before running XCTest. To build separately, use the same invocation with `build` instead of `test`, omitting `-resultBundlePath`. For a device build, configure `DEVELOPMENT_TEAM` in `project.yml`, register `com.leisir.lifebar` and `group.com.leisir.lifebar`, and enable the App Group on the App ID. Simulator storage availability and the demo still require manual verification. Generated projects and test results are ignored by Git.
 
+## Fun Share Cards
+
+History and resolution actions offer Victory, K.O. and Monthly Receipt cards with a shared value payload, Minimalist/Retro Pixel preview, native sharing and 1080×1350 PNG export. Five artwork/texture image sets are intentionally empty and fall back to a styled canvas. See [SHARE_CARD_ASSETS.md](SHARE_CARD_ASSETS.md) for names, dimensions and the optional PNG installer. Values are recorded outcomes, not cash savings; early discards do not claim empty HP.
+
 ## Camera, OCR and voice/text
 
 Phase 3B replaces Snap/Say placeholders with AVFoundation capture, multi-photo import, on-device Vision OCR, recoverable review drafts, on-device Speech/text commands and the Worker API client. See [PHASE3B.md](PHASE3B.md) for file descriptions, privacy entries, authentication setup, 15 added XCTest methods and physical-device acceptance checks. Cloud parsing requires a deployed Worker plus a trusted Apple enrollment/challenge verifier; local OCR and drafts remain usable when unavailable. Configure origins/secret in the AI developer settings. No widget or StoreKit paywall is implemented.

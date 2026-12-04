@@ -58,10 +58,10 @@ extension TrackedItem {
         return days <= 0 ? "Today" : "\(days)d left"
     }
 
-    /// Whole days the item has been alive (for the RIP card: "Lived 5 days").
-    func daysLived(until end: Date? = nil) -> Int {
+    /// Whole calendar days tracked, for activity summaries.
+    func daysTracked(until end: Date? = nil) -> Int {
         let endDate = end ?? resolvedAt ?? .now
-        return max(1, Calendar.current.dateComponents([.day], from: createdAt, to: endDate).day ?? 1)
+        return max(0, Calendar.current.dateComponents([.day], from: createdAt, to: endDate).day ?? 0)
     }
 }
 

@@ -9,9 +9,10 @@
 - `InventoryScreen.swift`: Today urgency ordering and check-in; My Items search/category/location filters. Rows retain distinct UUID batches, identify duplicate-name batches, expose one-tap Consume, and provide explicit (no full swipe) Consume/Discard/Freeze/Reset gestures. Frozen items are excluded from Today.
 - `ItemEditor.swift`: validated add/edit fields, quantity, total batch value, location, actual-label vs estimated dates, interval dates, Reset duration, unopened lifespan and logged Freeze/Open/Reset/Consume/Discard. Unsaved field edits disable immediate quick actions to prevent lost drafts. Opening is one-way; use Undo to restore unopened state.
 - `QuickFlows.swift`: 44 one-tap presets, Still Here/Consumed/Discarded check-in, theme/haptic settings, sample-only reset, future Pro row and Camera/Voice stub sheets. Still Here uses Query and never resets dates or claims safety. No permissions or real camera, microphone, cloud AI or purchasing calls are made.
-- `HistoryScreen.swift`: month navigation, utilized value vs recorded waste (USD), consumed/discarded filters, tombstones in both themes. ImageRenderer produces fixed-width artwork for an Image ShareLink with share preview. Rendering failure offers Retry. Cycle items can start a new cycle from History.
-- `Shared/Models/InventoryLogic.swift`: theme-free inventory filtering, date badges, monthly summaries, tombstone content and resolution-event history.
-- `LifeBarTests/Phase2Tests.swift`: 12 added tests covering theme persistence/fallback, filters/batches, urgency, date-source labels, monthly boundaries/sample exclusion, tombstone content, old snapshot decoding, new-field Undo, view-model refresh/Undo/errors, sample reset isolation, resolution history after cycle reset, and preset locations.
+- `HistoryScreen.swift`: month navigation, utilized value vs recorded waste (USD), consumed/discarded filters, Fun Share Cards in both themes. ImageRenderer produces fixed-width artwork for an Image ShareLink with share preview. Rendering failure offers Retry. Cycle items can start a new cycle from History.
+- `Shared/Models/ShareCardPayload.swift` and `LifeBarTests/ShareCardTests.swift`: event-time card data, monthly receipts and artwork-slot mappings.
+- `Shared/Models/InventoryLogic.swift`: theme-free inventory filtering, date badges, monthly summaries, share-card payloads and resolution-event history.
+- `LifeBarTests/Phase2Tests.swift`: tests covering theme persistence/fallback, filters/batches, urgency, date-source labels, monthly boundaries/sample exclusion, old snapshot decoding, new-field Undo, view-model refresh/Undo/errors, sample reset isolation, resolution history after cycle reset, and preset locations.
 
 ## Phase 1 changes
 

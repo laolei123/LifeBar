@@ -68,28 +68,21 @@ struct MonthlyValueSummary {
     }
 }
 
-struct TombstoneContent {
-    let name: String
-    let epitaph: String
-    let date: Date?
-    init(item: ItemSnapshot) {
-        name = item.name
-        epitaph = "Gone from the shelf. Remembered in the fridge."
-        date = item.resolvedAt
-    }
-}
-
 /// Resolution events survive a later cycle Reset. Undone events are excluded.
 struct HistoryRecord: Identifiable {
     let id: UUID
     let item: ItemSnapshot
+    var progressAtResolution: Double? = nil
 
     static func load(items: [ItemSnapshot], logs: [OperationLog]) throws -> [HistoryRecord] {
         var records: [HistoryRecord] = []
         let decoder = JSONDecoder()
         for log in logs where !log.undone && (log.kind == "Consume" || log.kind == "Discard") {
             if let after = log.resolution ?? log.after {
-                records.append(HistoryRecord(id: log.id, item: try decoder.decode(ItemSnapshot.self, from: after)))
+                let item = try decoder.decode(ItemSnapshot.self, from: after)
+                let before = try log.before.map { try decoder.decode(ItemSnapshot.self, from: $0) }
+                let progress = item.resolvedAt.map { before?.progress(at: $0) ?? item.progress(at: $0) }
+                records.append(HistoryRecord(id: log.id, item: item, progressAtResolution: progress))
             }
         }
         // Keep resolved data imported before operation logging existed visible.
