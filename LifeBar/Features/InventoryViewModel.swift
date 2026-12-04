@@ -9,6 +9,11 @@ final class InventoryViewModel {
     private(set) var items: [ItemSnapshot] = []
     private(set) var history: [HistoryRecord] = []
     private(set) var undoneAIRequests: Set<UUID> = []
+    var isConnected: Bool { container != nil }
+    var widgetStatus: String?
+    @ObservationIgnored private var bridge: WidgetSnapshotStore?
+    @ObservationIgnored private var notifications: NotificationManager?
+    @ObservationIgnored private var reloadWidgets: () -> Void = {}
     var errorMessage: String?
     var toast: Toast?
     private(set) var lastShareCard: ShareCardPayload?
@@ -17,12 +22,14 @@ final class InventoryViewModel {
 
     init(defaults: UserDefaults = .appGroup) { self.defaults = defaults }
 
-    func connect(to container: ModelContainer, seed: Bool = true) {
+    func connect(to container: ModelContainer, seed: Bool = true, bridge: WidgetSnapshotStore? = nil, notifications: NotificationManager? = nil, reloadWidgets: @escaping () -> Void = {}) {
         guard self.container == nil else { return }
         self.container = container
+        self.bridge = bridge; self.notifications = notifications; self.reloadWidgets = reloadWidgets
         do {
             if seed { try SampleFridgeSeeder.seedIfNeeded(in: ModelContext(container), defaults: defaults) }
             reload()
+            reconcileWidgetActions()
         } catch { errorMessage = error.localizedDescription }
     }
 
@@ -37,6 +44,7 @@ final class InventoryViewModel {
             items = loaded
             history = records
             undoneAIRequests = Set(logs.filter(\.undone).compactMap(\.requestID))
+            publishSnapshot()
         }
         catch { errorMessage = error.localizedDescription }
     }
@@ -118,4 +126,43 @@ final class InventoryViewModel {
             reload()
         } catch { context.rollback(); errorMessage = error.localizedDescription }
     }
+    private func publishSnapshot() {
+        let projection = items.filter { $0.status == .active }.map { WidgetItem($0) }
+        notifications?.updateInventory(projection)
+        guard let bridge else { return }
+        let raw = defaults.string(forKey: DefaultsKey.selectedTheme)
+        let theme: WidgetTheme = raw == AppTheme.pixel.rawValue || raw == "pixel" ? .pixel : .minimalist
+        do {
+            try bridge.write(WidgetSnapshot(items: projection, theme: theme))
+            widgetStatus = bridge.isShared ? nil : "Widget preview only: App Group is unavailable."
+            reloadWidgets()
+        } catch { widgetStatus = "Could not update widgets: \(error.localizedDescription)" }
+    }
+    func updateWidgetTheme(_ theme: WidgetTheme) {
+        guard let bridge else { return }
+        do { try bridge.updateTheme(theme); reloadWidgets() }
+        catch { widgetStatus = error.localizedDescription }
+    }
+    func foreground() { reload(); reconcileWidgetActions(); notifications?.refresh() }
+    func reconcileWidgetActions() {
+        guard let bridge, bridge.isShared else { return }
+        do {
+            for action in try bridge.pending() {
+                if hasAIRequest(action.id) { try bridge.acknowledge(action); continue }
+                guard let item = items.first(where: { $0.id == action.itemID && $0.status == .active }),
+                      try WidgetItem(item).stateToken() == action.expectedToken,
+                      Date.now >= item.createdAt,
+                      (action.kind == .consume ? item.lifeBarType == .expiry : item.lifeBarType == .cycle) else {
+                    try bridge.reject(action)
+                    errorMessage = "A queued widget action was not applied because its batch changed. Review the item and try again."
+                    continue
+                }
+                let command: ItemOperations.Command = action.kind == .consume ? .consume(item.id) : .reset(item.id)
+                guard performAI(command, requestID: action.id, message: action.kind == .consume ? "Widget item consumed" : "Widget cycle reset") else { break }
+                try bridge.acknowledge(action)
+            }
+            publishSnapshot()
+        } catch { errorMessage = "Could not reconcile widget actions: \(error.localizedDescription)" }
+    }
+
 }

@@ -12,7 +12,8 @@ enum AppTheme: String, CaseIterable, Identifiable {
 @Observable
 final class ThemeManager {
     @ObservationIgnored private let defaults: UserDefaults
-    var theme: AppTheme { didSet { defaults.set(theme.rawValue, forKey: DefaultsKey.selectedTheme) } }
+    @ObservationIgnored var onThemeChange: ((AppTheme) -> Void)?
+    var theme: AppTheme { didSet { defaults.set(theme.rawValue, forKey: DefaultsKey.selectedTheme); onThemeChange?(theme) } }
     var hapticsEnabled: Bool { didSet { defaults.set(hapticsEnabled, forKey: DefaultsKey.hapticsEnabled) } }
     var isPixel: Bool { theme == .pixel }
     var cornerRadius: CGFloat { isPixel ? 2 : 20 }

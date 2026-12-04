@@ -1,5 +1,5 @@
 # XcodeGen spec — run `xcodegen generate` in this folder to create LifeBar.xcodeproj.
-# The widget extension target is added in Phase 5; RevenueCat SPM in Phase 4.
+# Main app + lightweight snapshot-only widget. Subscriptions remain Phase 5.
 name: LifeBar
 options:
   bundleIdPrefix: com.leisir
@@ -24,7 +24,19 @@ targets:
     platform: iOS
     sources:
       - path: LifeBar
+        excludes: [Info.plist, LifeBar.entitlements]
       - path: Shared
+    info:
+      path: LifeBar/Info.plist
+      properties:
+        CFBundleURLTypes:
+          - CFBundleURLName: com.leisir.lifebar
+            CFBundleURLSchemes: [lifebar]
+    dependencies:
+      - target: LifeBarWidget
+        embed: true
+        codeSign: true
+        link: false
     entitlements:
       path: LifeBar/LifeBar.entitlements
       properties:
@@ -51,6 +63,31 @@ targets:
         Release:
           APP_ATTEST_ENVIRONMENT: production
 
+  LifeBarWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: LifeBarWidget
+        excludes: [Info.plist, LifeBarWidget.entitlements]
+      - path: Shared/WidgetBridge
+    info:
+      path: LifeBarWidget/Info.plist
+      properties:
+        CFBundleDisplayName: LifeBar
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: LifeBarWidget/LifeBarWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.leisir.lifebar
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.leisir.lifebar.widget
+        GENERATE_INFOPLIST_FILE: NO
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+
   LifeBarTests:
     type: bundle.unit-test
     platform: iOS
@@ -68,6 +105,7 @@ schemes:
     build:
       targets:
         LifeBar: all
+        LifeBarWidget: all
     test:
       targets:
         - LifeBarTests

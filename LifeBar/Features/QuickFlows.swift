@@ -120,13 +120,15 @@ struct SettingsScreen: View {
                     Button("Seed / Reset Sample Data") { confirmReset = true }
                     Text("Replaces sample batches only. Your own items are kept.").font(.caption).foregroundStyle(.secondary)
                 }
+                DigestSettingsSection()
+                if let status = store.widgetStatus { Section("Widget status") { Text(status).font(.caption) } }
                 AISettingsSection()
                 Section("LifeBar Pro") {
                     Label("Pro Subscription · Coming later", systemImage: "sparkles")
                     Text("No purchase is available in this version.").font(.caption).foregroundStyle(.secondary)
                 }
                 Section("About") {
-                    Text("LifeBar · Phase 3B")
+                    Text("LifeBar · Phase 4")
                     Text("Local-first. No account needed.").foregroundStyle(.secondary)
                     Text("Recorded values use USD. Dates are reminders, not safety assessments.").font(.caption)
                 }

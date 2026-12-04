@@ -5,12 +5,16 @@
 
 import SwiftUI
 import SwiftData
+import UserNotifications
 
 @main
 @MainActor
 struct LifeBarApp: App {
 
     private let container = SharedModelContainer.shared
+    private let notificationDelegate = DigestNotificationDelegate()
+
+    init() { UNUserNotificationCenter.current().delegate = notificationDelegate }
 
     var body: some Scene {
         WindowGroup {

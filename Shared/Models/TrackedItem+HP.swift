@@ -20,9 +20,7 @@ extension TrackedItem {
 
     /// 0.0 … 1.0
     func hpPercentage(at now: Date = .now) -> Double {
-        let reference = isFrozen ? (frozenAt ?? now) : now
-        let remainingTime = expiryDate.timeIntervalSince(reference)
-        return max(0.0, min(1.0, remainingTime / totalLifespan))
+        LifeBarClock.progress(start: createdAt, end: expiryDate, frozenAt: isFrozen ? frozenAt : nil, at: now)
     }
 
     var hpPercentage: Double { hpPercentage() }

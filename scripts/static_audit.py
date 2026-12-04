@@ -16,6 +16,11 @@ for name, target in spec['targets'].items():
     assert bundle == 'com.leisir.lifebar' or bundle.startswith('com.leisir.lifebar.')
     for source in target['sources']:
         assert (root / source['path']).is_dir(), (name, source)
+    if 'info' in target:
+        with (root / target['info']['path']).open('rb') as f:
+            actual_info = plistlib.load(f)
+        for key, value in target['info'].get('properties', {}).items():
+            assert actual_info[key] == value, (name, key)
     for dependency in target.get('dependencies', []):
         assert dependency['target'] in spec['targets']
     if 'entitlements' in target:
@@ -36,13 +41,30 @@ assert 'group.com.leisir.lifebar' in (root / 'Shared/Config/Config.swift').read_
 assert 'OperationLog.self' in (root / 'Shared/Persistence/SharedModelContainer.swift').read_text()
 swift = sorted(root.rglob('*.swift'))
 for path in swift:
-    owner = 'LifeBarTests' if path.is_relative_to(root / 'LifeBarTests') else 'LifeBar'
+    owner = 'LifeBarTests' if path.is_relative_to(root / 'LifeBarTests') else ('LifeBarWidget' if path.is_relative_to(root / 'LifeBarWidget') else 'LifeBar')
     assert any(path.is_relative_to(root / source['path']) for source in spec['targets'][owner]['sources']), path
     modules = set(re.findall(r'^(?:@preconcurrency )?import (\w+)', path.read_text(), flags=re.MULTILINE))
-    assert modules <= {'Foundation', 'SwiftUI', 'SwiftData', 'Observation', 'UIKit', 'WidgetKit', 'OSLog', 'CoreGraphics', 'XCTest', 'PhotosUI', 'AVFoundation', 'Speech', 'Vision', 'ImageIO', 'UniformTypeIdentifiers', 'Security', 'CryptoKit', 'DeviceCheck'}, (path, modules)
+    assert modules <= {'Foundation', 'SwiftUI', 'SwiftData', 'Observation', 'UIKit', 'WidgetKit', 'OSLog', 'CoreGraphics', 'XCTest', 'PhotosUI', 'AVFoundation', 'Speech', 'Vision', 'ImageIO', 'UniformTypeIdentifiers', 'Security', 'CryptoKit', 'DeviceCheck', 'AppIntents', 'UserNotifications'}, (path, modules)
 tests = sum(len(re.findall(r'func test\w+\(', p.read_text())) for p in swift)
 assert tests >= 20
 for path in swift:
     assert 'try?' not in path.read_text(), path
 print(f'PASS: YAML, target/source/scheme references, entitlements, schema inventory; {len(swift)} Swift files, {tests} XCTest methods.')
 print('Swift syntax, type checking, SwiftData macros, builds and XCTest execution: NOT VERIFIED.')
+
+widget = spec['targets']['LifeBarWidget']
+assert widget['type'] == 'app-extension'
+assert widget['settings']['base']['PRODUCT_BUNDLE_IDENTIFIER'] == 'com.leisir.lifebar.widget'
+assert widget['settings']['base']['APPLICATION_EXTENSION_API_ONLY'] is True
+assert widget['info']['properties']['NSExtension']['NSExtensionPointIdentifier'] == 'com.apple.widgetkit-extension'
+assert any(d['target'] == 'LifeBarWidget' and d['embed'] is True and d['link'] is False for d in spec['targets']['LifeBar']['dependencies'])
+assert [s['path'] for s in widget['sources']] == ['LifeBarWidget', 'Shared/WidgetBridge']
+for source in widget['sources']:
+    for path in (root / source['path']).rglob('*.swift'):
+        modules = set(re.findall(r'^(?:@preconcurrency )?import (\w+)', path.read_text(), flags=re.MULTILINE))
+        assert modules <= {'Foundation', 'CryptoKit', 'SwiftUI', 'WidgetKit', 'AppIntents'}, (path, modules)
+print('PASS: embedded widget, explicit Info plists, shared group, extension API flag and lightweight source isolation.')
+
+assert 'group.com.leisir.lifebar' in (root / 'Shared/WidgetBridge/WidgetSnapshot.swift').read_text()
+assert spec['targets']['LifeBar']['info']['properties']['CFBundleURLTypes'][0]['CFBundleURLSchemes'] == ['lifebar']
+assert not any((root / s['path']).is_relative_to(root / 'LifeBar') for s in widget['sources'])

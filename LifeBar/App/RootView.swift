@@ -1,5 +1,7 @@
 import SwiftUI
 import SwiftData
+import WidgetKit
+import UIKit
 
 @MainActor
 struct RootView: View {
@@ -8,10 +10,16 @@ struct RootView: View {
     @State private var theme = ThemeManager()
     @State private var store = InventoryViewModel()
     @State private var ai = AIEnvironment()
+    @State private var notifications = NotificationManager()
+    @State private var selectedTab = 0
+    @State private var pendingLink: LifeBarRoute?
     @State private var route: SheetRoute?
     private let seedOnLaunch: Bool
+    private let connectExternalServices: Bool
 
-    init(seedOnLaunch: Bool = true) { self.seedOnLaunch = seedOnLaunch }
+    init(seedOnLaunch: Bool = true, connectExternalServices: Bool = true) {
+        self.seedOnLaunch = seedOnLaunch; self.connectExternalServices = connectExternalServices
+    }
 
     enum SheetRoute: Identifiable {
         case manual, presets, settings, checkIn, camera, voice, edit(ItemSnapshot)
@@ -30,13 +38,13 @@ struct RootView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { timeline in
-            TabView {
+            TabView(selection: $selectedTab) {
                 InventoryScreen(today: true, now: timeline.date, route: $route)
-                    .tabItem { Label("Today", systemImage: "sun.max.fill") }
+                    .tabItem { Label("Today", systemImage: "sun.max.fill") }.tag(0)
                 InventoryScreen(today: false, now: timeline.date, route: $route)
-                    .tabItem { Label("My Items", systemImage: "shippingbox.fill") }
+                    .tabItem { Label("My Items", systemImage: "shippingbox.fill") }.tag(1)
                 HistoryScreen(now: timeline.date)
-                    .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
+                    .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }.tag(2)
             }
         }
         .font(theme.textFont)
@@ -75,15 +83,39 @@ struct RootView: View {
             ), actions: { Button("OK") { store.errorMessage = nil } },
                message: { Text(store.errorMessage ?? "Please try again.") })
             .safeAreaInset(edge: .bottom) { UndoNotice() }
-            .environment(theme).environment(store).environment(ai)
+            .environment(theme).environment(store).environment(ai).environment(notifications)
         }
-        .environment(theme).environment(store).environment(ai)
-        .task { store.connect(to: context.container, seed: seedOnLaunch) }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { store.reload() } }
+        .environment(theme).environment(store).environment(ai).environment(notifications)
+        .task {
+            if connectExternalServices {
+                store.connect(to: context.container, seed: seedOnLaunch, bridge: WidgetSnapshotStore(), notifications: notifications) {
+                    WidgetCenter.shared.reloadAllTimelines()
+                }
+                let model = store
+                theme.onThemeChange = { [weak model] value in model?.updateWidgetTheme(value.widgetTheme) }
+            } else { store.connect(to: context.container, seed: seedOnLaunch) }
+            if let pendingLink { open(pendingLink); self.pendingLink = nil }
+        }
+        .onOpenURL { url in
+            guard let link = LifeBarRoute(url: url) else { return }
+            if store.isConnected { open(link) } else { pendingLink = link }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in store.foreground() }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { store.foreground() } }
         .alert("Could not complete action", isPresented: Binding(
             get: { route == nil && store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
         ), actions: { Button("OK") { store.errorMessage = nil } },
            message: { Text(store.errorMessage ?? "Please try again.") })
+    }
+
+    private func open(_ link: LifeBarRoute) {
+        store.foreground(); selectedTab = 0
+        switch link {
+        case .today: route = nil
+        case .item(let id):
+            if let item = store.items.first(where: { $0.id == id && $0.status == .active }) { route = .edit(item) }
+            else { route = nil; store.errorMessage = "This item is no longer active. Check History for its latest action." }
+        }
     }
 
     private func quickButton(_ title: String, icon: String, route selection: SheetRoute) -> some View {
@@ -94,6 +126,6 @@ struct RootView: View {
 }
 
 #Preview("Phase 2") {
-    RootView(seedOnLaunch: false)
+    RootView(seedOnLaunch: false, connectExternalServices: false)
         .modelContainer(SharedModelContainer.inMemory(seedSamples: true))
 }
