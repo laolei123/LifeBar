@@ -1,8 +1,18 @@
-import type { ZodType } from 'zod';
+import { z, type ZodType } from 'zod';
 import { readBounded, withTimeout } from './http';
 import { ApiError, configInt, type Endpoint, type Env, type Fetcher } from './types';
 import type { ImageInput } from './input';
 import { systemPrompt } from './prompts';
+import { visionResult, nlResult } from './schemas';
+
+// Generate structured-output constraints from the same contracts validated below.
+// Cross-field/date-evidence refinements still run in Zod after generation.
+function jsonSchema(schema: ZodType) {
+  const result = z.toJSONSchema(schema);
+  delete result.$schema;
+  return result;
+}
+const geminiOutputSchemas = { vision: jsonSchema(visionResult), nl: jsonSchema(nlResult) };
 
 export interface AIRequest { endpoint: Endpoint; context: unknown; image?: ImageInput }
 export interface AIProvider { readonly name: string; generate(input: AIRequest, signal: AbortSignal): Promise<string> }
@@ -22,11 +32,15 @@ export class GeminiProvider implements AIProvider {
     if (!this.env.GEMINI_API_KEY) throw new ProviderError(true);
     const parts: unknown[] = [{ text: JSON.stringify(input.context) }];
     if (input.image) parts.push({ inlineData: { mimeType: input.image.mimeType, data: input.image.imageBase64 } });
-    const model = this.env.PRIMARY_MODEL ?? 'gemini-2.5-flash';
+    const model = this.env.PRIMARY_MODEL ?? 'gemini-3.5-flash-lite';
     const response = await this.http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: 'POST', redirect: 'error', signal, headers: { 'Content-Type': 'application/json', 'x-goog-api-key': this.env.GEMINI_API_KEY },
       body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt(input.endpoint) }] },
-        contents: [{ role: 'user', parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 8192 } }),
+        contents: [{ role: 'user', parts }], generationConfig: {
+          responseMimeType: 'application/json',
+          responseJsonSchema: geminiOutputSchemas[input.endpoint],
+          maxOutputTokens: 8192,
+        } }),
     });
     const data = object(await upstreamJSON(response));
     const candidate = Array.isArray(data.candidates) ? object(data.candidates[0]) : {};

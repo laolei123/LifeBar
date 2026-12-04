@@ -4,7 +4,7 @@ compatibility_date = "2025-09-01"
 workers_dev = true
 
 [vars]
-PRIMARY_MODEL = "gemini-2.5-flash"
+PRIMARY_MODEL = "gemini-3.5-flash-lite"
 FALLBACK_MODEL = "gpt-4o-mini"
 PROVIDER_TIMEOUT_MS = "5000"
 AI_DEADLINE_MS = "12000"
