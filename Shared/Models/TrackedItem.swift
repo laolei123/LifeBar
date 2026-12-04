@@ -22,6 +22,9 @@ final class TrackedItem {
     @Attribute(.unique) var id: UUID = UUID()
     var lifeBarTypeRaw: String = LifeBarType.expiry.rawValue
     var name: String = ""
+    var quantity: Double = 1
+    var storageLocationRaw: String = StorageLocation.fridge.rawValue
+    var dateBasisRaw: String = DateBasis.estimated.rawValue
     var categoryRaw: String = ItemCategory.food.rawValue
     /// Icon key ("vegetable", "air_filter", …) or a raw SF Symbol name.
     /// Resolve with `IconCatalog.symbolName(for:category:)`.

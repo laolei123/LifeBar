@@ -30,6 +30,9 @@ final class ItemOperations {
 
     private func validate(_ item: TrackedItem) throws {
         guard !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              item.quantity.isFinite, item.quantity > 0,
+              StorageLocation(rawValue: item.storageLocationRaw) != nil,
+              DateBasis(rawValue: item.dateBasisRaw) != nil,
               item.cycleDays > 0, item.estimatedPrice.isFinite, item.estimatedPrice >= 0,
               item.createdAt.timeIntervalSinceReferenceDate.isFinite,
               item.expiryDate.timeIntervalSinceReferenceDate.isFinite,

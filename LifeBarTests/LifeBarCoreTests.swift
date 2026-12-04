@@ -61,8 +61,8 @@ final class LifeBarCoreTests: XCTestCase {
     // MARK: Presets
 
     func testPresetCatalog() {
-        XCTAssertEqual(PresetCatalog.all.count, 40)
-        XCTAssertEqual(Set(PresetCatalog.all.map(\.id)).count, 40, "Preset IDs must be unique")
+        XCTAssertEqual(PresetCatalog.all.count, 44)
+        XCTAssertEqual(Set(PresetCatalog.all.map(\.id)).count, 44, "Preset IDs must be unique")
         XCTAssertTrue(PresetCatalog.food.allSatisfy { $0.category == .food })
         XCTAssertTrue(PresetCatalog.gear.allSatisfy { $0.category == .gear })
     }

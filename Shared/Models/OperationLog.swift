@@ -3,6 +3,9 @@ import SwiftData
 
 struct ItemSnapshot: Codable, Equatable, Sendable {
     var id: UUID
+    var quantity: Double
+    var storageLocationRaw: String
+    var dateBasisRaw: String
     var name: String
     var categoryRaw: String
     var lifeBarTypeRaw: String
@@ -22,6 +25,9 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
 
     init(_ item: TrackedItem) {
         id = item.id
+        quantity = item.quantity
+        storageLocationRaw = item.storageLocationRaw
+        dateBasisRaw = item.dateBasisRaw
         name = item.name
         categoryRaw = item.categoryRaw
         lifeBarTypeRaw = item.lifeBarTypeRaw
@@ -40,8 +46,39 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
         isSample = item.isSample
     }
 
+    enum CodingKeys: String, CodingKey {
+        case id, quantity, storageLocationRaw, dateBasisRaw, name, categoryRaw, lifeBarTypeRaw, icon, createdAt, expiryDate, cycleDays, estimatedPrice, statusRaw, isFrozen, frozenAt, isUnopened, openedLifespanDays, photoData, resolvedAt, isSample
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        quantity = try values.decodeIfPresent(Double.self, forKey: .quantity) ?? 1
+        storageLocationRaw = try values.decodeIfPresent(String.self, forKey: .storageLocationRaw) ?? StorageLocation.fridge.rawValue
+        dateBasisRaw = try values.decodeIfPresent(String.self, forKey: .dateBasisRaw) ?? DateBasis.estimated.rawValue
+        name = try values.decode(String.self, forKey: .name)
+        categoryRaw = try values.decode(String.self, forKey: .categoryRaw)
+        lifeBarTypeRaw = try values.decode(String.self, forKey: .lifeBarTypeRaw)
+        icon = try values.decode(String.self, forKey: .icon)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        expiryDate = try values.decode(Date.self, forKey: .expiryDate)
+        cycleDays = try values.decode(Int.self, forKey: .cycleDays)
+        estimatedPrice = try values.decode(Double.self, forKey: .estimatedPrice)
+        statusRaw = try values.decode(String.self, forKey: .statusRaw)
+        isFrozen = try values.decode(Bool.self, forKey: .isFrozen)
+        frozenAt = try values.decodeIfPresent(Date.self, forKey: .frozenAt)
+        isUnopened = try values.decode(Bool.self, forKey: .isUnopened)
+        openedLifespanDays = try values.decodeIfPresent(Int.self, forKey: .openedLifespanDays)
+        photoData = try values.decodeIfPresent(Data.self, forKey: .photoData)
+        resolvedAt = try values.decodeIfPresent(Date.self, forKey: .resolvedAt)
+        isSample = try values.decode(Bool.self, forKey: .isSample)
+    }
+
     func apply(to item: TrackedItem) {
         item.id = id
+        item.quantity = quantity
+        item.storageLocationRaw = storageLocationRaw
+        item.dateBasisRaw = dateBasisRaw
         item.name = name
         item.categoryRaw = categoryRaw
         item.lifeBarTypeRaw = lifeBarTypeRaw

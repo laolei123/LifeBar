@@ -2,7 +2,7 @@
 //  PresetCatalog.swift
 //  LifeBar — Shared
 //
-//  40 built-in US/EU presets (24 food + 16 gear). The spec's priority items are
+//  44 built-in US/EU presets (28 food + 16 gear). The spec's priority items are
 //  listed first in each group so they lead the Quick Add grid.
 //  Prices are rough US supermarket averages (USD) used only for "$ Saved".
 //
@@ -11,7 +11,7 @@ import Foundation
 
 enum PresetCatalog {
 
-    // MARK: Food (24)
+    // MARK: Food (28)
 
     static let food: [ItemPreset] = [
         // — Priority —
@@ -34,6 +34,11 @@ enum PresetCatalog {
         f("mushrooms",      "Mushrooms",          "mushroom",  5,                price: 3.49),
         f("fresh_herbs",    "Fresh Herbs",        "herb",      7,                price: 2.49),
         f("fresh_salsa",    "Fresh Salsa",        "dip",       7,                price: 4.99),
+        // — Pantry and freezer —
+        f("rice",           "Dry Rice",           "food",      365,              price: 3.99),
+        f("coffee",         "Ground Coffee",      "drink",     180,              price: 8.99),
+        f("oats",           "Rolled Oats",        "food",      365,              price: 4.49),
+        f("frozen_peas",    "Frozen Peas",        "frozen",    90,               price: 2.99),
         // — Sealed → opened countdown —
         f("deli_turkey",    "Deli Turkey",        "deli",      30,  opened: 5,   price: 6.49),
         f("hummus",         "Hummus",             "dip",       45,  opened: 7,   price: 4.49),

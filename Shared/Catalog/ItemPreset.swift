@@ -26,8 +26,15 @@ struct ItemPreset: Identifiable, Hashable, Sendable {
         return "\(cycleDays)d"
     }
 
+    var defaultLocation: StorageLocation {
+        if ["rice", "coffee", "oats", "bread"].contains(id) { return .pantry }
+        if id == "frozen_peas" { return .freezer }
+        if ["vitamin_c_serum", "mascara", "sunscreen"].contains(id) { return .cosmetics }
+        return category == .food ? .fridge : .household
+    }
+
     func makeItem(now: Date = .now) -> TrackedItem {
-        TrackedItem(
+        let item = TrackedItem(
             name: name,
             category: category,
             icon: icon,
@@ -37,5 +44,7 @@ struct ItemPreset: Identifiable, Hashable, Sendable {
             openedLifespanDays: openedLifespanDays,
             start: now
         )
+        item.storageLocationRaw = defaultLocation.rawValue
+        return item
     }
 }

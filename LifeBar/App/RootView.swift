@@ -1,135 +1,98 @@
-//
-//  RootView.swift
-//  LifeBar
-//
-//  Minimal Phase 1 demo. Phase 2 themes and gestures are intentionally deferred.
-//
-
 import SwiftUI
 import SwiftData
 
 @MainActor
 struct RootView: View {
-    @Environment(\.modelContext) private var modelContext
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var theme = ThemeManager()
+    @State private var store = InventoryViewModel()
+    @State private var route: SheetRoute?
+    private let seedOnLaunch: Bool
 
-    @State private var errorMessage: String?
+    init(seedOnLaunch: Bool = true) { self.seedOnLaunch = seedOnLaunch }
 
-    var body: some View {
-        Phase1DebugDashboard()
-            .task {
-                do { try SampleFridgeSeeder.seedIfNeeded(in: modelContext) }
-                catch { errorMessage = error.localizedDescription }
+    enum SheetRoute: Identifiable {
+        case manual, presets, settings, checkIn, camera, voice, edit(ItemSnapshot)
+        var id: String {
+            switch self {
+            case .manual: "manual"
+            case .presets: "presets"
+            case .settings: "settings"
+            case .checkIn: "checkIn"
+            case .camera: "camera"
+            case .voice: "voice"
+            case .edit(let item): item.id.uuidString
             }
-            .alert("Could not load sample data", isPresented: Binding(
-                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } }
-            message: { Text(errorMessage ?? "Please try again.") }
-    }
-}
-
-// MARK: - Sample Fridge banner (reused by the real Dashboard in Phase 2)
-
-@MainActor
-struct SampleFridgeBanner: View {
-    @Environment(\.modelContext) private var modelContext
-    @AppStorage(DefaultsKey.isExploringSampleFridge, store: .appGroup)
-    private var isExploring = false
-    @State private var errorMessage: String?
-
-    var body: some View {
-        if isExploring {
-            HStack(spacing: 12) {
-                Image(systemName: "refrigerator.fill")
-                    .foregroundStyle(.secondary)
-                Text("Exploring Sample Fridge")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Button("Clear & Start") {
-                    withAnimation(.snappy) {
-                        do { try SampleFridgeSeeder.clearSamples(in: modelContext) }
-                        catch { errorMessage = error.localizedDescription }
-                    }
-                }
-                .font(.subheadline.weight(.semibold))
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-            }
-            .padding(12)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .transition(.move(edge: .top).combined(with: .opacity))
-            .alert("Could not clear samples", isPresented: Binding(
-                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } }
-            message: { Text(errorMessage ?? "Please try again.") }
         }
     }
-}
-
-// MARK: - Temporary Phase 1 views
-
-@MainActor
-private struct Phase1DebugDashboard: View {
-    @Environment(\.modelContext) private var modelContext
-    @State private var errorMessage: String?
-    @Query(filter: TrackedItem.activePredicate) private var activeItems: [TrackedItem]
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section { SampleFridgeBanner() }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-
-                Section("Active (most urgent first)") {
-                    TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                    ForEach(activeItems.sortedByUrgency(at: timeline.date)) { item in
-                        HStack(spacing: 12) {
-                            Image(systemName: IconCatalog.symbolName(for: item.icon, category: item.category))
-                                .frame(width: 28)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.name).font(.body.weight(.medium))
-                                Text("\(item.category.displayName) · \(item.remainingLabel(at: timeline.date)) · \(item.lifeBarStatus(at: timeline.date).rawValue)")
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            Text(item.hpPercentage(at: timeline.date), format: .percent.precision(.fractionLength(0)))
-                                .font(.callout.monospacedDigit())
-                        }
-                    }
-                    }
-                }
-
-                Section("Presets (\(PresetCatalog.all.count))") {
-                    ForEach(PresetCatalog.all) { preset in
-                        Label {
-                            HStack {
-                                Text(preset.name)
-                                Spacer()
-                                Text(preset.lifespanLabel).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: IconCatalog.symbolName(for: preset.icon, category: preset.category))
-                        }
-                    }
-                }
+        TimelineView(.periodic(from: .now, by: 60)) { timeline in
+            TabView {
+                InventoryScreen(today: true, now: timeline.date, route: $route)
+                    .tabItem { Label("Today", systemImage: "sun.max.fill") }
+                InventoryScreen(today: false, now: timeline.date, route: $route)
+                    .tabItem { Label("My Items", systemImage: "shippingbox.fill") }
+                HistoryScreen(now: timeline.date)
+                    .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
             }
-            .navigationTitle("LifeBar")
-            .toolbar {
-                Button("Undo", systemImage: "arrow.uturn.backward") {
-                    do { try ItemOperations(container: modelContext.container).undo() }
-                    catch { errorMessage = error.localizedDescription }
-                }
-            }
-            .alert("Could not undo", isPresented: Binding(
-                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } }
-            message: { Text(errorMessage ?? "Please try again.") }
         }
+        .font(theme.textFont)
+        .fontDesign(theme.isPixel ? .monospaced : .default)
+        .tint(theme.accent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 8) {
+                UndoNotice()
+                HStack {
+                    quickButton("Add", icon: "plus.circle.fill", route: .manual)
+                    Spacer()
+                    quickButton("Presets", icon: "square.grid.2x2", route: .presets)
+                    Spacer()
+                    quickButton("Snap", icon: "camera", route: .camera)
+                    Spacer()
+                    quickButton("Say", icon: "mic", route: .voice)
+                }
+                .padding(.horizontal, 24).padding(.vertical, 10).background(.bar)
+            }
+        }
+        .sheet(item: $route) { selection in
+            Group {
+                switch selection {
+                case .manual: ItemEditor()
+                case .edit(let item): ItemEditor(item: item)
+                case .presets: PresetScreen()
+                case .settings: SettingsScreen()
+                case .checkIn: CheckInScreen()
+                case .camera: Phase3Placeholder(title: "Snap", symbol: "camera", detail: "Receipt scanning and photos are coming in Phase 3.")
+                case .voice: Phase3Placeholder(title: "Say", symbol: "mic", detail: "Voice entry is coming in Phase 3.")
+                }
+            }
+            .font(theme.textFont).fontDesign(theme.isPixel ? .monospaced : .default).tint(theme.accent)
+            .alert("Could not complete action", isPresented: Binding(
+                get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
+            ), actions: { Button("OK") { store.errorMessage = nil } },
+               message: { Text(store.errorMessage ?? "Please try again.") })
+            .safeAreaInset(edge: .bottom) { UndoNotice() }
+            .environment(theme).environment(store)
+        }
+        .environment(theme).environment(store)
+        .task { store.connect(to: context.container, seed: seedOnLaunch) }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { store.reload() } }
+        .alert("Could not complete action", isPresented: Binding(
+            get: { route == nil && store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } }
+        ), actions: { Button("OK") { store.errorMessage = nil } },
+           message: { Text(store.errorMessage ?? "Please try again.") })
+    }
+
+    private func quickButton(_ title: String, icon: String, route selection: SheetRoute) -> some View {
+        Button { route = selection } label: {
+            VStack(spacing: 3) { Image(systemName: icon); Text(title).font(.caption) }
+        }.accessibilityLabel(title == "Snap" || title == "Say" ? "\(title), coming in Phase 3" : title)
     }
 }
 
-#Preview {
-    RootView()
+#Preview("Phase 2") {
+    RootView(seedOnLaunch: false)
         .modelContainer(SharedModelContainer.inMemory(seedSamples: true))
 }

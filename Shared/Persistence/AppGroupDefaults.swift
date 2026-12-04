@@ -20,6 +20,7 @@ enum DefaultsKey {
 
     // Theme ("minimalist" | "pixel")
     static let selectedTheme = "selectedTheme"
+    static let hapticsEnabled = "hapticsEnabled"
 
     // Monetization (V1.0 local tracking)
     static let isProCached = "isProCached"

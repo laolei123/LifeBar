@@ -63,6 +63,7 @@ enum SampleFridgeSeeder {
                 estimatedPrice: s.price,
                 isSample: true
             )
+            item.storageLocationRaw = (s.category == .food ? StorageLocation.fridge : .household).rawValue
             context.insert(item)
         }
         do { try context.save() } catch { context.rollback(); throw error }

@@ -29,6 +29,11 @@ for scheme in spec['schemes'].values():
 assert 'group.com.leisir.lifebar' in (root / 'Shared/Config/Config.swift').read_text()
 assert 'OperationLog.self' in (root / 'Shared/Persistence/SharedModelContainer.swift').read_text()
 swift = sorted(root.rglob('*.swift'))
+for path in swift:
+    owner = 'LifeBarTests' if path.is_relative_to(root / 'LifeBarTests') else 'LifeBar'
+    assert any(path.is_relative_to(root / source['path']) for source in spec['targets'][owner]['sources']), path
+    modules = set(re.findall(r'^import (\w+)', path.read_text(), flags=re.MULTILINE))
+    assert modules <= {'Foundation', 'SwiftUI', 'SwiftData', 'Observation', 'UIKit', 'WidgetKit', 'OSLog', 'CoreGraphics', 'XCTest'}, (path, modules)
 tests = sum(len(re.findall(r'func test\w+\(', p.read_text())) for p in swift)
 assert tests >= 20
 for path in swift:
