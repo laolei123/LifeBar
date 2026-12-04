@@ -117,7 +117,7 @@ describe('provider HTTP failover', () => {
     expect(await response.json()).toMatchObject({ meta: { providerUsed: 'openai' } });
     expect(response.headers.get('X-Quota-Remaining')).toBe('4');
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toContain('gemini-2.5-flash');
+    expect(String(vi.mocked(fetch).mock.calls[0]?.[0])).toContain('gemini-3.5-flash-lite');
   });
   it.each(['not JSON', JSON.stringify({ unexpected: true }), JSON.stringify({ ...vision, items: [{ lineType: 'product', item: { ...item, dateSource: 'printed_expiry', expiryDate: null } }] })])('fails over on malformed or invalid output', async primary => {
     vi.mocked(fetch).mockResolvedValueOnce(gemini(primary)).mockResolvedValueOnce(openai(vision));
