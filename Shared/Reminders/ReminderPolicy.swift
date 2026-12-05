@@ -14,7 +14,7 @@ struct ReminderPreferences: Codable, Equatable, Sendable {
 struct ReminderCandidate: Equatable, Sendable {
     var itemID: UUID
     var name: String
-    var kind: LifeBarType
+    var kind: PrimaryLifecycleType
     var recommendedAt: Date
     var estimated: Bool
     var deduplicationKey: String
@@ -45,7 +45,7 @@ enum ReminderPolicy {
         for item in items where item.statusRaw == "active" && !item.isSample {
             let record = try item.makeItem().lifecycleRecord()
             let assessment = LifecycleEngine.evaluate(record, createdAt: item.createdAt, at: now, calendar: calendar)
-            guard let kind = record.kind, let range = assessment.deadlineRange else { continue }
+            guard let kind = record.primaryType, let range = assessment.deadlineRange else { continue }
             let lead = calendar.date(byAdding: .day, value: -preferences.leadDays, to: range.earliest) ?? range.earliest
             guard lead <= scheduled, snoozedUntil[item.id].map({ $0 <= scheduled }) ?? true else { continue }
             // Stable for a lifecycle period: low progress alone never causes repeated notifications.

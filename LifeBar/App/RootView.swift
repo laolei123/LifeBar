@@ -1,148 +1,144 @@
-//
-//  RootView.swift
-//  LifeBar
-//
-//  Minimal Phase 1 demo. Phase 2 themes and gestures are intentionally deferred.
-//
-
 import SwiftUI
 import SwiftData
 
 @MainActor
 struct RootView: View {
-    @Environment(\.modelContext) private var modelContext
+    @Environment(\.modelContext) private var context
+    @Query(filter: TrackedItem.activePredicate, sort: \TrackedItem.name) private var items: [TrackedItem]
+    @State private var name = ""
+    @State private var themes = ThemeManager()
+    @State private var editor: EditorSession?
+    @State private var commandSheet = false
+    @State private var error: String?
+    @State private var notice: String?
+    @State private var feedback = 0
+    @AppStorage("mvp.haptics") private var haptics = true
+    private var service: MVPItemService { MVPItemService(container: context.container) }
 
-    @State private var errorMessage: String?
-
-    var body: some View {
-        Phase1DebugDashboard()
-            .task {
-                do { try SampleFridgeSeeder.seedIfNeeded(in: modelContext) }
-                catch { errorMessage = error.localizedDescription }
-            }
-            .alert("Could not load sample data", isPresented: Binding(
-                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } } message: { Text(errorMessage ?? "Please try again.") }
-    }
-}
-
-// MARK: - Sample Fridge banner (reused by the real Dashboard in Phase 2)
-
-@MainActor
-struct SampleFridgeBanner: View {
-    @Environment(\.modelContext) private var modelContext
-    @AppStorage(DefaultsKey.isExploringSampleFridge, store: .appGroup)
-    private var isExploring = false
-    @State private var errorMessage: String?
-
-    var body: some View {
-        if isExploring {
-            HStack(spacing: 12) {
-                Image(systemName: "square.stack.3d.up")
-                    .foregroundStyle(.secondary)
-                Text("Exploring sample items")
-                    .font(.subheadline.weight(.semibold))
-                Spacer()
-                Button("Clear & Start") {
-                    do { try SampleFridgeSeeder.clearSamples(in: modelContext) }
-                    catch { errorMessage = error.localizedDescription }
-                }
-                .font(.subheadline.weight(.semibold))
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-            }
-            .padding(12)
-            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .alert("Could not clear samples", isPresented: Binding(
-                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } } message: { Text(errorMessage ?? "Please try again.") }
-        }
-    }
-}
-
-// MARK: - Temporary Phase 1 views
-
-@MainActor
-private struct Phase1DebugDashboard: View {
-    @Environment(\.modelContext) private var modelContext
-    @State private var errorMessage: String?
-    @State private var itemName = ""
-    @Query(filter: TrackedItem.activePredicate) private var activeItems: [TrackedItem]
-
-    private func assessment(for item: TrackedItem, at date: Date) -> LifecycleAssessment? {
-        do { return try item.assessment(at: date) } catch { return nil }
-    }
     var body: some View {
         NavigationStack {
             List {
-                Section { SampleFridgeBanner() }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-
-                Section("Quick entry") {
-                    TextField("Item name — everything else can wait", text: $itemName)
-                    Button("Save item") {
-                        do {
-                            try ItemOperations(container: modelContext.container).execute(.add(ItemSnapshot(TrackedItem(name: itemName))))
-                            itemName = ""
-                        } catch { errorMessage = error.localizedDescription }
-                    }.disabled(itemName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Section {
+                    HStack {
+                        TextField("What would you like to remember?", text: $name)
+                            .submitLabel(.done).onSubmit(saveName)
+                        Button("Save", action: saveName)
+                            .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    Button("Say or type a quick update", systemImage: "mic") { commandSheet = true }
+                    Button("Add with a date") { prepareEditor(nil) }
+                } footer: { Text("A name is enough. Everything else can wait.") }
+                if items.isEmpty {
+                    ContentUnavailableView("A little less to remember", systemImage: "sparkles",
+                        description: Text("Save something here. Your LifeBars will keep the timing in view."))
                 }
-                Section("Your items") {
+                Section("Your LifeBars") {
                     TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                    ForEach(activeItems.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { item in
-                        HStack(spacing: 12) {
-                            Image(systemName: IconCatalog.symbolName(for: item.icon, category: item.category))
-                                .frame(width: 28)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.name).font(.body.weight(.medium))
-                                Text("\(item.category.displayName) · \(item.remainingLabel(at: timeline.date))")
-                                    .font(.caption).foregroundStyle(.secondary)
+                        ForEach(items) { item in
+                            HStack(alignment: .top, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Button(item.name) { prepareEditor(ItemSnapshot(item)) }
+                                        .font(.headline).foregroundStyle(.primary).buttonStyle(.plain)
+                                    TimeLifeBar(assessment: assessment(item, at: timeline.date), theme: themes.selected)
+                                }
+                                Spacer(minLength: 0)
+                                Button {
+                                    if item.lifeBarType == .cycle {
+                                        perform("Routine completed.") { try service.reset(item.id) }
+                                    } else {
+                                        perform("Completed. One less thing to remember.") { try service.complete(item.id) }
+                                    }
+                                } label: { Image(systemName: "checkmark.circle").font(.title2) }
+                                .buttonStyle(.borderless).accessibilityLabel("Complete \(item.name)")
                             }
-                            Spacer()
-                            // Numeric percentages are not required. Unknown values remain neutral.
-                            if let assessment = assessment(for: item, at: timeline.date), let progress = assessment.progress,
-                               progress.lower == progress.upper {
-                                ProgressView(value: progress.lower)
-                                    .opacity(assessment.verification == .verified ? 1 : 0.55)
-                                    .frame(width: 48)
-                                    .accessibilityLabel(assessment.message)
+                            .padding(.vertical, 8)
+                            .contextMenu {
+                                Button("Edit") { prepareEditor(ItemSnapshot(item)) }
+                                Button("Opened today") { perform("Opening date saved.") { try service.open(item.id) } }
+                                Button("Still here") { perform("Presence confirmed. Dates preserved.") { try service.stillHere(item.id) } }
+                                if item.lifeBarType == .cycle || item.lifeBarType == .consumption || item.lifeBarType == .usage || item.lifeBarType == nil {
+                                    Button("Complete routine / reset") { perform("Routine completed.") { try service.reset(item.id) } }
+                                }
                             }
-                        }
-                    }
-                    }
-                }
-
-                Section("Presets (\(PresetCatalog.all.count))") {
-                    ForEach(PresetCatalog.all) { preset in
-                        Label {
-                            HStack {
-                                Text(preset.name)
-                                Spacer()
-                                Text(preset.lifespanLabel).foregroundStyle(.secondary)
-                            }
-                        } icon: {
-                            Image(systemName: IconCatalog.symbolName(for: preset.icon, category: preset.category))
                         }
                     }
                 }
             }
+            .fontDesign(themes.selected == .pixel ? .monospaced : .default)
+            .tint(accent)
             .navigationTitle("LifeBar")
             .toolbar {
-                Button("Undo", systemImage: "arrow.uturn.backward") {
-                    do { try ItemOperations(container: modelContext.container).undo() }
-                    catch { errorMessage = error.localizedDescription }
+                Menu {
+                    Picker("Theme", selection: $themes.selected) {
+                        ForEach(LifeBarTheme.allCases) { Text($0.title).tag($0) }
+                    }
+                    Toggle("Haptics", isOn: $haptics)
+                } label: { Label("Appearance", systemImage: "paintpalette") }
+                Button("Undo", systemImage: "arrow.uturn.backward", action: undo)
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let notice {
+                    HStack {
+                        Text(notice).font(.subheadline)
+                        Spacer()
+                        Button("Undo") { undo() }
+                        Button("Dismiss") { self.notice = nil }
+                    }.padding().background(.regularMaterial)
                 }
             }
-            .alert("Could not complete the action", isPresented: Binding(
-                get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } } message: { Text(errorMessage ?? "Please try again.") }
+            .sensoryFeedback(.success, trigger: feedback)
+            .sheet(isPresented: $commandSheet) {
+                QuickCommandSheet { notice = "Changes saved. Undo is available." }
+                    .tint(accent).fontDesign(themes.selected == .pixel ? .monospaced : .default)
+            }
+            .sheet(item: $editor) { session in
+                ManualItemEditor(draft: session.draft, isNew: session.isNew) { draft in
+                    let snapshot = try draft.snapshot()
+                    if session.isNew { try service.add(snapshot) } else { try service.update(snapshot) }
+                    notice = "Saved."
+                }.tint(accent).fontDesign(themes.selected == .pixel ? .monospaced : .default)
+            }
+            .alert("Could not save this change", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK") { error = nil }
+            } message: { Text(error ?? "Your items are preserved. Try again.") }
         }
     }
+    private func undo() {
+        do { notice = try service.undo() ? "Undone." : "Nothing to undo." }
+        catch { self.error = error.localizedDescription }
+    }
+    private var accent: Color {
+        switch themes.selected {
+        case .minimal: .teal
+        case .pixel: .green
+        case .bloom: .purple
+        case .paws: .brown
+        }
+    }
+    private func assessment(_ item: TrackedItem, at date: Date) -> LifecycleAssessment {
+        do { return try item.assessment(at: date) }
+        catch { return LifecycleAssessment(message: "Saved information needs review.") }
+    }
+    private func saveName() {
+        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        do { try service.add(ItemSnapshot(TrackedItem(name: name))); name = ""; notice = "Saved." }
+        catch { self.error = error.localizedDescription }
+    }
+    private func prepareEditor(_ item: ItemSnapshot?) {
+        do { editor = EditorSession(draft: try ManualItemDraft(item: item), isNew: item == nil) }
+        catch { self.error = error.localizedDescription }
+    }
+    private func perform(_ message: String, action: () throws -> Void) {
+        do { try action(); notice = message; if haptics { feedback += 1 } }
+        catch { self.error = error.localizedDescription }
+    }
+}
+private struct EditorSession: Identifiable {
+    let id = UUID()
+    var draft: ManualItemDraft
+    var isNew: Bool
 }
 
 #Preview {
-    RootView()
-        .modelContainer(SharedModelContainer.inMemory(seedSamples: true))
+    RootView().modelContainer(SharedModelContainer.inMemory(seedSamples: true))
 }

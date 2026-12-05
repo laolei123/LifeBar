@@ -1,55 +1,35 @@
-# Phase 1.5 architecture
+# Simplified MVP architecture
 
-## Decisions and boundaries
+This document supersedes the Phase 1.5 four-engine direction. The app is an everyday-life utility, not a quantitative inventory system, chatbot, task manager or game.
 
-Start from the existing Phase 1 `main`, not the later UI branches. Preserve native SwiftUI, the SwiftData store name/App Group, stable IDs, durable logs, the existing sample bootstrap and all regression test scenarios. Later UI/capture/widget branches remain available in Git; rebasing them requires the API changes listed below.
+## Active path
 
-The application owns one main-actor writer. SwiftData configurations explicitly disable CloudKit. `ItemOperations` uses a fresh, non-autosaving context per synchronous transaction. Multiple commands save together with one history record. Calculations are pure Foundation value logic; views never perform daily database updates.
+`PrimaryLifecycleType` has exactly Expiry and Cycle. The pure `LifecycleEngine` reads one primary time model and returns optional time progress, a labeled date/window and calm copy. No active calculation reads quantity, calibration or usage counters. A name-only item can stay unknown indefinitely without a daily tracking habit.
 
-The small persisted item retains Phase 1 columns and adds optional `lifecycleData` and `imageAssetID`. Codable grouped records hold product, dates/evidence, storage, consumption, usage and recurrence details. This avoids a large table of sparse fields or four sets of SwiftData child relationships. Trade-off: grouped values are not SQL-queryable; raw category/status/lifecycle columns support coarse filtering, with calculation/filtering in memory. See [model](DATA_MODEL.md).
+Manual entry -> `ManualItemDraft` / `MVPItemService` -> `ItemOperations` -> SwiftData, history and durable Undo.
 
-Separate image assets are SHA-256 addressed. Snapshots store asset IDs. Lifecycle facts are append-only and reversed on Undo, not erased. Recent calibration/completion caches are bounded; the complete facts remain available in history. No automatic history expiry or image garbage collection is enabled.
+Voice/text -> on-device `SpeechController` or editable text -> `LocalCommandParser` / future provider adapter -> `InputProposal` -> local reference/confirmation/evidence validation -> one atomic `executeBatch` -> one Undo. No AI provider has a ModelContext. The local grammar is deliberately bounded; it supports the supplied purchase, mixed-update and catch-up examples but does not claim unrestricted language recognition. Original text remains editable. Review is a single consolidated step, with explicit selection for ambiguous/broad changes.
 
-## Information flow
+The existing provider interface still supports cancellation/timeouts, bounded attempts, validation/fallback and draft recovery. It is not connected to a live HTTP provider in this branch. Richer recognition, photo and receipt paths on `feat/phase3b-ios-ai` need DTO translation and review against this simplified contract. Its old quantitative planner must not be merged unchanged.
 
-```text
-Manual / photo / OCR / barcode / receipt / lists / voice / NL adapters (future/native implementations)
-   -> InputProposal (typed values, evidence, unresolved fields)
-   -> InputValidator (trust boundary, target checks, confirmation gates)
-   -> ItemOperations.executeBatch (all-or-nothing persistence + one Undo)
-   -> LifecycleEngine + ReminderPolicy + theme-independent presentation
-```
+## Compatibility boundary
 
-`InputApplicationService` saves drafts before cloud work, keeps them on offline/validation failures, and removes them after successful application. Request IDs are persisted in operation receipts, including after Undo, preventing recovered drafts from applying twice. Cleanup failures return `draftCleanupPending`; they do not misreport a committed transaction as failed. Read-only query proposals do not create receipts or Undo entries.
+The persisted `LifeBarType` still decodes old consumption/usage raw values. This is storage compatibility, not four active product engines. Legacy consumption with recorded dates presents expiry timing; without dates it presents an unknown Cycle. Legacy usage with dates presents the date; without dates it remains unknown. Nothing generates a replacement interval from old usage limits or a stock percentage from elapsed time.
 
-`IntelligentInputProvider` is interchangeable. `InputCoordinator` has bounded attempts, cooperative cancellation/timeouts, provider fallback after validation failure, duplicate suppression and a per-session request budget. Sensitive requests require explicit consent. Real network transport, authentication/App Attest, server quotas and dollar-cost telemetry are future integrations. Providers must honor task cancellation; the timeout cannot forcibly terminate a non-cooperative implementation. No real credentials or fixed client secret are shipped.
+`Shared/Compatibility` retains old calculations and learning for regression coverage/old callers. Old low-level transactional commands remain to avoid destroying functionality and historical compatibility. The MVP facade and input validator do not expose them. Existing tests remain, with quantitative calculation tests explicitly using the compatibility evaluator.
 
-## Product and accessibility
+Stable UUIDs, original dates/evidence, image hashes, all old operation payloads and durable Undo are preserved. There is no destructive migration or bulk rewrite of v2 JSON. Main-app-only writes remain serialized; future widgets use a snapshot/action queue, not uncoordinated SwiftData writes.
 
-The demo is alphabetical, with neutral unknown labels, optional progress and no countdown percentages by default. It does not claim that everything is safe or handled when important date evidence needs confirmation. Use-by warnings remain visible even for frozen items. Consumption and maintenance completion are neutral/positive events.
+## Shared experience
 
-`LifeBarTheme` and persisted `ThemeManager` select Minimal, 8-Bit, Bloom or Paws; `ThemeTokens` define presentation differences. Data, operations and navigation are shared. Full theme rendering is intentionally deferred. Production views must use Dynamic Type, meaningful VoiceOver descriptions, tested contrast and Reduce Motion; token definitions alone do not establish accessibility conformance. No pulse/flashing/streak/guilt mechanics exist in this baseline.
+All four themes use the same home, optional editor and voice review. Typography follows native Dynamic Type. 8-Bit changes the time-bar rendering; Bloom/Paws use warm accent choices. Haptics can be disabled. No flashing, forced check-ins, streaks, badges or punitive completion language are added. Full illustration/card/motion polish and accessibility testing are still required; accent choices alone do not establish finished themes.
 
-`ReminderPolicy` plans one grouped digest, lead times based on the earliest estimate, quiet hours, snoozes and stable deduplication keys. Preferences default disabled. Authorization, delivery, persisted delivery keys and interactive notification actions are not wired. System-action request values are prepared; widgets, App Intents, Siri, Shortcuts, Action Button and share extensions are not enabled. Future extensions must submit validated, idempotent requests to the single writer; they must not independently write the SwiftData store until cross-process coordination is implemented and tested.
+There is no automatic sample insertion in the normal launch flow. Existing sample records remain untouched; preview/sample helpers remain available. The main screen emphasizes quick save and a simple alphabetical list rather than a warning dashboard or inventory filtering tools.
 
-## API changes for later branches
+## Priorities
 
-- Use `lifecycleRecord()` / `assessment(at:calendar:)`, not the legacy `expiryDate`/`cycleDays` columns.
-- `lifeBarType`, `hpPercentage` and `remainingDays` are optional. Unknown is not 0%.
-- Category no longer selects a lifecycle. Legacy `gear` displays as Household while its raw value stays readable in old logs.
-- Preset creation no longer applies catalog duration hints. Opening/freeze/thaw never move a printed date.
-- Query never logs. One Undo reverses a whole mutation batch, including any accompanying queries.
-- `createdAt` is retained on opening/completion; recurring anchors are separate.
-- Read image bytes via `ItemImageAsset` references; do not expect bytes in new snapshots.
-- Entitlement limits are optional configuration. There is no hard local free-tier gate.
-
-## Next priorities
-
-1. Run the Mac release gates, especially real Phase 1 disk migration and persistent Undo; fix any SDK/macro/isolation issues.
-2. Integrate later branches incrementally against these optional/evidence-aware APIs, retaining their working functionality.
-3. Build a calm, accessible shared navigation/input experience; measure end-to-end tasks against Notes and paper before adding complexity.
-4. Add native OCR/barcode/date association first, then a reviewed storage dataset and explicit cloud privacy/attestation boundaries.
-5. Connect reminder delivery and safe extension snapshot/action queues only after the single-app behavior is verified.
-6. Collect actual activation, scan cost and batch usage evidence before finalizing pricing or restrictive quotas.
-
-Acceptance targets (not measured claims): name-only save ~3s, one clear scan 3–5s, ten ordinary groceries ~30s, completion/open/replenish/routine actions one interaction ~1s, calibration ~2s. Measure launch, recognition, correction, confirmations and saving together, with recognition accuracy, interactions, recovery effort and perceived cognitive load. No target has been demonstrated in this Linux task.
+1. Run Mac build/tests, real migration and persistence checks, then hardware dictation and accessibility/device tasks.
+2. Integrate the preserved photo/receipt/native capture and richer language adapters through the same batch boundary. No new quantitative form fields.
+3. Finish four-theme typography, spacing, contrast and motion on real devices; measure task time and correction effort against Notes/paper.
+4. Connect digest delivery and safe widgets/shortcuts. Keep them secondary to input/update quality.
+5. Adapt share cards/monthly summaries. Use confirmed outcomes and verified prices/currencies, never infer savings from missing items or estimated shelf life.

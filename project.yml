@@ -1,5 +1,5 @@
 # XcodeGen spec — run `xcodegen generate` in this folder to create LifeBar.xcodeproj.
-# Phase 1.5: one main-app writer. Shared sources include lifecycle, input and reminder policy seams.
+# MVP: two active time-based engines, one main-app writer; recursive source roots include compatibility records.
 name: LifeBar
 options:
   bundleIdPrefix: com.leisir
@@ -39,6 +39,8 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_NSCameraUsageDescription: "LifeBar reads item labels when you choose to scan."
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "LifeBar uses your microphone when you choose to dictate item changes."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "LifeBar transcribes your spoken item changes for review before saving."
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
         ENABLE_PREVIEWS: YES
 

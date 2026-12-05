@@ -1,7 +1,7 @@
 import Foundation
 
 enum DataSource: String, Codable, Sendable {
-    case printedProduct, user, manufacturer, officialGuidance, barcode, historical, aiEstimate, legacy, unknown
+    case localRule, printedProduct, user, manufacturer, officialGuidance, barcode, historical, aiEstimate, legacy, unknown
 }
 enum Verification: String, Codable, Sendable { case verified, estimated, needsConfirmation, unknown }
 
@@ -125,8 +125,12 @@ struct RecurrenceData: Codable, Equatable, Sendable {
     var lastCompleted: Sourced<Date>? = nil
     var timeZoneID: String? = nil
     var manufacturerRecommendation: String? = nil
+    var reminder: LifecycleDate? = nil
+    var useCompletionHistory: Bool? = nil
+    var completionDates: [Date]? = nil
 }
 enum LifecycleEventKind: String, Codable, Sendable {
+    case completed, confirmedPresent
     case opened, storageChanged, frozen, thawed, calibrated, quantityAdjusted, partiallyConsumed
     case consumed, discarded, replenished, usageAdded, cycleCompleted, corrected, merged, predictionReset
 }
@@ -159,6 +163,27 @@ struct LifecycleRecord: Codable, Equatable, Sendable {
     var usage = UsageData()
     var recurrence = RecurrenceData()
     var events: [LifecycleEvent] = []
+    var completion: CompletionObservation? = nil
+    var lastSeenAt: Sourced<Date>? = nil
+    var afterOpeningDays: Sourced<Int>? = nil
+}
+enum CompletionOutcome: String, Codable, Sendable { case usedUp, noLongerPresent }
+struct CompletionObservation: Codable, Equatable, Sendable {
+    var recordedAt: Date
+    /// nil means it was found gone on return; no historical completion instant is invented.
+    var happenedAt: Sourced<Date>?
+    var outcome: CompletionOutcome? = nil
+}
+extension LifecycleRecord {
+    var primaryType: PrimaryLifecycleType? {
+        switch kind {
+        case .expiry: .expiry
+        case .cycle: .cycle
+        case .consumption: dates.isEmpty ? .cycle : .expiry
+        case .usage: dates.isEmpty ? nil : .expiry
+        case nil: dates.isEmpty ? nil : .expiry
+        }
+    }
 }
 
 /// No heuristic interpretation of ambiguous regional dates. A UI/OCR adapter can offer choices.
@@ -177,7 +202,7 @@ extension LifecycleRecord {
         var values = [product.categoryEvidence, storage.evidence]
         values += dates.map(\.evidence)
         values += [product.purchaseDate?.evidence, product.price?.evidence, estimatedDateRange?.evidence,
-                   openedAt?.evidence, consumption.initial?.evidence, consumption.remaining?.evidence,
+                   openedAt?.evidence, lastSeenAt?.evidence, completion?.happenedAt?.evidence, afterOpeningDays?.evidence, recurrence.reminder?.evidence, consumption.initial?.evidence, consumption.remaining?.evidence,
                    consumption.measured?.evidence, consumption.ratePerDay?.evidence, usage.accumulated?.evidence,
                    usage.referenceLimit?.evidence, recurrence.intervalDays?.evidence, recurrence.lastCompleted?.evidence].compactMap { $0 }
         values += consumption.calibrations.map { $0.quantity.evidence }

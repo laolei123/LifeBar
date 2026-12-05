@@ -41,6 +41,14 @@ enum ItemStatus: String, Codable, CaseIterable, Sendable {
     case discarded
 }
 
+/// The two selectable MVP engines. Stored legacy raw values are deliberately separate.
+enum PrimaryLifecycleType: String, Codable, CaseIterable, Identifiable, Sendable {
+    case expiry, cycle
+    var id: String { rawValue }
+    var title: String { self == .expiry ? "Expiry" : "Cycle" }
+}
+
+/// Persisted compatibility vocabulary. Consumption/usage cannot be selected for a new MVP item.
 enum LifeBarType: String, Codable, Sendable {
     case expiry, consumption, usage, cycle
 }

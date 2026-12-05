@@ -1,4 +1,12 @@
-# Phase 1 migration strategy
+# MVP simplification migration addendum
+
+The simplified scope does not delete old data, rename SQLite columns or change the SwiftData entity set. New timing/presence/outcome fields inside format-v2 JSON are optional, so older payloads without them decode normally. Raw consumption/usage values and all counters remain stored and included in snapshots/Undo. Projection to one time-based primary LifeBar does not rewrite those records. New MVP item creation rejects retired types/counters; ordinary edits preserve them.
+
+The UI will show a legacy usage record without timing as unknown rather than inventing a replacement date. Legacy records with actual recorded dates retain those dates. An explicit user Cycle reset may change the active kind while retaining all old metrics and before snapshots. No downgrade compatibility with old binaries is claimed for new optional fields/enum values such as local-rule evidence; keep complete backups.
+
+The original Phase 1 migration procedure below remains applicable. None of the disk migration or relaunch behavior has been runtime-verified in Linux.
+
+## Original Phase 1 migration strategy
 
 ## Implemented, not runtime-verified
 

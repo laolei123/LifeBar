@@ -160,7 +160,7 @@ final class PersistenceMigrationTests: XCTestCase {
             return value
         }
         measure {
-            let assessments = records.map { LifecycleEngine.evaluate($0, createdAt: now, at: now) }
+            let assessments = records.map { LegacyQuantityEngine.evaluate($0, createdAt: now, at: now) }
             XCTAssertEqual(assessments.count, 10_000)
         }
     }

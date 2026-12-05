@@ -4,7 +4,7 @@ enum InputMethod: String, Codable, Sendable {
     case photo, multipleObjects, continuousDateOCR, barcode, receipt, list, voice, naturalLanguage, manual
 }
 enum InputAction: String, Codable, Sendable {
-    case add, update, consume, discard, query, open, storage, partialConsume, calibrate, replenish, usage, completeCycle, category
+    case add, update, consume, discard, query, open, storage, partialConsume, calibrate, replenish, usage, completeCycle, category, stillHere
 }
 struct ItemMetadataPatch: Codable, Sendable {
     var name: String? = nil
@@ -23,6 +23,8 @@ struct StructuredIntent: Codable, Sendable {
     var storage: StorageState? = nil
     var category: ItemCategory? = nil
     var customCategory: String? = nil
+    var occurredAt: Date? = nil
+    var completionOutcome: CompletionOutcome? = nil
     var requiresConfirmation: Bool = false
     var clarification: String? = nil
 }
@@ -35,7 +37,7 @@ struct InputProposal: Codable, Sendable {
 /// All adapters use the same validation boundary; no provider receives a ModelContext.
 @MainActor
 enum InputValidator {
-    enum Failure: Error { case confirmationRequired, invalidResponse }
+    enum Failure: Error { case confirmationRequired, invalidResponse, excludedFromMVP }
     static func commands(_ proposal: InputProposal, inventory: [ItemSnapshot], confirmed: Bool = false, at now: Date = .now) throws -> [ItemOperations.Command] {
         guard !proposal.intents.isEmpty, proposal.intents.count <= 200 else { throw Failure.invalidResponse }
         let discarded = Set(proposal.intents.filter { $0.action == .discard }.flatMap(\.targetIDs))
@@ -47,10 +49,14 @@ enum InputValidator {
         let known = Set(inventory.map(\.id))
         var commands: [ItemOperations.Command] = []
         for intent in proposal.intents {
+            guard ![InputAction.partialConsume, .calibrate, .usage].contains(intent.action),
+                  intent.amount == nil, intent.quantity == nil, intent.initialQuantity == nil else { throw Failure.excludedFromMVP }
+            guard intent.occurredAt.map({ $0 <= now && $0 >= .distantPast }) ?? true else { throw Failure.invalidResponse }
             let broad = intent.targetIDs.count > 1 && [.consume, .discard, .update].contains(intent.action)
             guard confirmed || (!intent.requiresConfirmation && !broad) else { throw Failure.confirmationRequired }
             if intent.action == .add {
                 guard let snapshot = intent.item, intent.targetIDs.isEmpty else { throw Failure.invalidResponse }
+                try MVPScope.validateNewItem(snapshot.makeItem())
                 try LifecycleValidation.validate(snapshot.makeItem().lifecycleRecord())
                 var normalized = snapshot
                 if proposal.method != .manual {
@@ -75,20 +81,12 @@ enum InputValidator {
             }
             for id in intent.targetIDs {
                 switch intent.action {
-                case .consume: commands.append(.consume(id))
+                case .consume: commands.append(.complete(id, happenedAt: intent.occurredAt, outcome: intent.completionOutcome ?? .usedUp))
                 case .discard: commands.append(.discard(id))
-                case .open: commands.append(.open(id))
-                case .completeCycle: commands.append(.reset(id))
-                case .partialConsume:
-                    guard let value = intent.amount else { throw Failure.invalidResponse }
-                    commands.append(.partialConsume(id, value))
-                case .usage:
-                    guard let value = intent.amount else { throw Failure.invalidResponse }
-                    commands.append(.accumulateUsage(id, value))
-                case .calibrate:
-                    guard let value = intent.quantity else { throw Failure.invalidResponse }
-                    commands.append(.calibrate(id, value))
-                case .replenish: commands.append(.replenish(id, intent.initialQuantity))
+                case .open: commands.append(.openOn(id, intent.occurredAt ?? now))
+                case .completeCycle, .replenish: commands.append(.reset(id))
+                case .stillHere: commands.append(.seen(id))
+                case .partialConsume, .usage, .calibrate: throw Failure.excludedFromMVP
                 case .storage:
                     guard let value = intent.storage else { throw Failure.invalidResponse }
                     commands.append(.storage(id, value))
@@ -112,6 +110,8 @@ enum InputValidator {
                         try item.setLifecycleRecord(record)
                         commands.append(.update(ItemSnapshot(item)))
                     } else if proposal.method == .manual, let item = intent.item, item.id == id {
+                        guard let before = inventory.first(where: { $0.id == id }) else { throw Failure.invalidResponse }
+                        try MVPScope.validateUpdate(before: before.makeItem().lifecycleRecord(), after: item.makeItem().lifecycleRecord())
                         commands.append(.update(item))
                     } else { throw Failure.invalidResponse }
                 case .add, .query: throw Failure.invalidResponse
@@ -129,7 +129,7 @@ enum InputValidator {
         guard proposal.method != .manual else { throw Failure.invalidResponse }
         func check(_ evidence: Evidence) throws {
             guard evidence.verification != .verified, !evidence.userConfirmed,
-                  ![DataSource.manufacturer, .officialGuidance, .barcode, .historical, .legacy].contains(evidence.source)
+                  ![DataSource.localRule, .manufacturer, .officialGuidance, .barcode, .historical, .legacy].contains(evidence.source)
             else { throw Failure.invalidResponse }
             if evidence.source == .printedProduct {
                 guard evidence.verification == .needsConfirmation else { throw Failure.invalidResponse }
@@ -142,8 +142,11 @@ enum InputValidator {
             if let snapshot = intent.item {
                 guard snapshot.lifecycleData != nil, !snapshot.isSample, snapshot.photoData == nil, snapshot.imageAssetID == nil else { throw Failure.invalidResponse }
                 let record = try snapshot.makeItem().lifecycleRecord()
+                try MVPScope.validateNewItem(snapshot.makeItem())
                 try LifecycleValidation.validate(record)
-                guard record.revision == 0, record.updatedAt == nil, record.events.isEmpty,
+                guard record.completion == nil, record.lastSeenAt == nil,
+                      record.recurrence.completionDates == nil, record.recurrence.useCompletionHistory != true,
+                      record.revision == 0, record.updatedAt == nil, record.events.isEmpty,
                       record.consumption.completedPeriods.isEmpty, record.consumption.calibrations.isEmpty,
                       !record.usage.baselineKnown, record.openedAt == nil,
                       record.consumption.lastCalibration == nil, record.consumption.periodStartedAt == nil,

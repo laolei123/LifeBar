@@ -1,53 +1,39 @@
-# Verification and remaining implementation
+# Actual verification and limits
 
-Date: 2026-12-05. Environment: Linux, no macOS/iOS SDK. No `xcodebuild`, `xcodegen`, `swift test` or Simulator command was executed.
+Environment: Linux, 2026-12-05. No `xcodebuild`, `xcodegen`, `swift test`, Simulator or physical-device command was executed.
 
-## Actual checks
-
-| Command | Actual result |
+| Executed check | Result |
 | --- | --- |
-| `python3 scripts/static_audit.py` | PASS: YAML, target/source/scheme references, entitlement IDs and schema inventory; 32 Swift files, 107 XCTest methods |
-| `python3 scripts/check_phase15_contracts.py` | PASS: frozen Phase 1 item/log fixture field parity, additive column types, complete snapshot fields, four registered models, preset/query/date/configuration safeguards, unsafe-cast scan |
-| `python scripts/check_swift_syntax.py` with tree-sitter 0.27.0 / tree-sitter-swift 0.7.4 | PASS: all 32 Swift files parsed without grammar errors |
-| `git diff --check` | PASS: no whitespace errors |
+| `python3 scripts/static_audit.py` | PASS: YAML, target/source/scheme/entitlement references; 42 Swift files, 129 XCTest methods |
+| `python3 scripts/check_phase15_contracts.py` | PASS: Phase 1 item/log fixture parity, additive persisted fields, complete snapshots, four registered entities, preset/query/date safeguards |
+| `python3 scripts/check_mvp_contracts.py` | PASS: two active time engines, retired commands blocked at input, Speech privacy keys, no duplicate top-level type declarations |
+| Grammar parser with tree-sitter 0.27.0 / tree-sitter-swift 0.7.4 | PASS: 42 Swift files |
+| `git diff --check` | PASS: whitespace |
 
-The grammar parser is not the Swift compiler. The source-contract assertions are not behavior tests. No XCTest result or `TEST SUCCEEDED` result exists from this environment.
+Source assertions/grammar parsing are not Swift compilation, macro expansion, actor-isolation verification, database migration testing or XCTest execution. A duplicate type declaration caught during review was removed and a static guard added; this still does not replace compiler verification.
 
-## XCTest inventory (written, not executed)
+## Tests written, not executed
 
-| File | Methods | Coverage |
-| --- | ---: | --- |
-| LifeBarCoreTests.swift | 9 | Original math, thresholds, catalog and sample regressions |
-| LifeBarDateTests.swift | 3 | Timestamp bounds, time zones/DST, same-day/zero duration |
-| ItemOperationsTests.swift | 9 | Existing six-operation/Undo/rollback/conflict regressions |
-| UniversalLifecycleTests.swift | 31 | Four types, unknowns, verification, civil dates, ambiguity, storage applicability, safety, statistical variation/capacity normalization |
-| UniversalOperationsTests.swift | 26 | Partial use, calibration, usage, replenishment, batch creation/full updates, atomic rollback/Undo, images/history growth, 1,000 items, progressive information, stale updates |
-| InputAndReminderTests.swift | 22 | Input methods/multi-intent, bulk confirmation, trust boundary/patches, offline drafts, duplicate receipts, fallback/timeout/budget, digest/quiet/snooze/dedup, four themes, unconstrained development entitlement |
-| PersistenceMigrationTests.swift | 7 | Content migration/idempotency, old/frozen/image log compatibility, disk reopen/image persistence/Undo, actual old-schema upgrade fixture, failure preservation, 10,000-assessment performance measurement |
-| **Total** | **107** | **86 additional methods; the 21 original scenarios remain** |
+The original 107 methods remain. Quantitative evaluator regressions explicitly target `LegacyQuantityEngine`; they are compatibility coverage, not active MVP features. The replenishment input test now targets a Cycle reset rather than a quantity refill.
 
-Intentional regression changes: Query no longer consumes Undo; freeze/thaw cannot pause or extend recorded product dates; opening preserves creation/printed dates; generic preset durations/prices do not become actual product facts; sample estimates do not imply exact percentages; category no longer determines lifecycle. Three existing test names were updated to describe the changed freeze/storage semantics. No original scenario was removed to hide a failure.
+22 new methods in `MVPSimplificationTests` cover the two selectable engines; exclusion of new stock/usage/calibration; retained old metrics; four-item voice creation; mixed completion/opening-yesterday/reset; two-week catch-up without invented dates/utilization; duplicate references; unsupported clauses; opening correction; unknown dates; evidence-preserving manual edits; date-only reminders; opt-in completion-date estimates; manual completion/Undo; old-v2 JSON decoding; time-range progress; and read-only Undo behavior. Total: **129 XCTest methods**.
 
-## Status distinctions
+## Implemented in source, not runtime-verified
 
-**Implemented and tested:** only the static scripts/configuration/source checks above have been executed. No iOS behavior qualifies as runtime-tested here.
+Two active time-based engines; uncertainty/date badges; original-date preservation; MVP operation facade; one-tap completion/reset; optional manual date/window editor; shared four-theme home/editor/command views; local English command parsing; reused native on-device Speech; atomic batch review/application/Undo; recoverable text/drafts and receipts; catch-up presence/unknown completion outcomes; optional date-only completion-history estimates; existing persistence, migration, assets and history.
 
-**Implemented but not runtime-tested:** grouped persistence and migration adapter, calculations/validation, atomic operations/batch Undo, image deduplication and event history, local learning, common input validation/application/drafts/provider orchestration, reminder planning, theme persistence/tokens and the adjusted minimal demo.
+The `project.yml` app/test roots include all new/moved files recursively. Bundle/App Group identifiers are unchanged. Generated Info.plist adds `NSMicrophoneUsageDescription` and `NSSpeechRecognitionUsageDescription`; existing camera purpose text remains. Permission strings do not prove permission/hardware behavior.
 
-**Architecturally prepared:** native capture/OCR/barcode/continuous recognition adapters; authoritative food storage provider; shared four-theme rendering contract; local/system reminder action values; entitlement policy; cloud provider boundary. Interfaces and mock tests do not establish working integrations.
+## Retained/prepared, not integrated production features
 
-**Not implemented on this branch:** production UI/themes and accessibility audit, hardware capture/native OCR/Speech, real cloud HTTP adapters, Worker attestation/entitlement/quota backend, notification authorization/delivery/actions, App Intents/widgets/Siri/Shortcuts/share extension, cross-process queues/writes, subscriptions/paywalls, full FoodKeeper dataset, automatic learning across distinct item IDs, unit conversion, measured performance/product benchmarks, safe history archive/compaction, backup/restore UI. Later feature branches remain preserved; none is silently represented as integrated with v2.
+Photo/receipt/camera/OCR and cloud client code remains on `feat/phase3b-ios-ai` (also in the later widget branch). Share cards remain on `feat/fun-share-cards`; widget/notification work remains on `feat/phase4-widgets-notifications`. None was deleted, but those branches have older quantity-centric models/planners and cannot be blindly merged. Current provider/draft/evidence interfaces and pure reminder planning are reusable seams. This branch has no live AI HTTP adapter, photo/receipt screen, delivered notifications, widget extension, shortcuts, active share cards or monthly dashboard.
 
-## Release gates and known risks
+The four themes share interactions and initial styling; finished artwork/typography/motion/contrast and accessibility checks are pending. No rich social/gamification/analytics/paywall work was added.
 
-Run the exact Mac commands in [README](../README.md). Build/type/macro/concurrency issues may still exist despite grammar checks. Test real App Group availability and @Query updates after dedicated-context saves. Launch/relaunch the demo and validate name-only entry, resolved/unknown/estimated presentation, conflict errors and Undo.
+## Remaining gates
 
-The inferred SwiftData additive schema upgrade is the highest-risk unverified step. Pass both the frozen-schema disk fixture and a copied real Phase 1 store on supported iOS versions. Preserve whole-store backups; never reset a failed store. Images and old Undo must survive relaunch. There is no assumed downgrade path.
+Run the exact Mac commands in README; resolve any SDK/macro/concurrency errors. Exercise real App Group storage, @Query refresh after dedicated-context saves, old-schema migration, old Undo, images and relaunch. On real devices validate Speech/permission/offline/interruption paths, all themes, Dynamic Type, VoiceOver and task benchmarks in `MVP_ACCEPTANCE.md`.
 
-Learning is deliberately simple. Unknown usage baselines never yield a lifetime percentage; unrecorded partial use widens stale quantity bounds. Learning normalizes known package sizes only in matching units. Distinct-item automatic matching/household-wide habit resets are future work. Extremely uncertain inputs should remain unknown, rather than prompt for every field.
+The local command grammar is deliberately narrow and dictionary-based for a few category suggestions. It is not a substitute for rich language/recognition providers and cannot promise arbitrary utterance handling or ten-item timing. Unsupported references fail with editable text preserved. Date-only “yesterday” opening is recorded as its calendar-day start; the UI does not claim an observed clock time. Future adapters should retain date precision explicitly.
 
-The legacy full-inventory return and JSON metadata filtering have O(n) read costs. Migration currently processes pending rows together. History is append-only, images are retained, and no destructive retention policy exists; database size still grows. The written performance/storage-growth tests must be run and profiled before scale claims.
-
-Provider timeouts depend on cooperative task cancellation. Sensitive-data classification, consent UX, actual request attestation, server quota enforcement and cost accounting are not production features here. The coordinator's session attempt budget is a development policy, not the preliminary 5-scan monthly paywall. Local draft cleanup can leave a recoverable file; receipts prevent replay. Corrupt draft recovery reports an error rather than deleting unreadable files.
-
-Theme tokens do not prove accessibility or a finished four-theme UI. Notification planning does not deliver notifications or execute system actions. Product task-time targets are acceptance targets only, with no measured result yet.
+History/old images remain retained and grow with operations; no safe archive/compaction policy is implemented. Full-inventory reads and migration pending-row materialization remain scaling limits. Actual money saved cannot be inferred from item price alone. None of the interaction benchmarks has been measured, and this branch is not release-ready merely because static checks pass.

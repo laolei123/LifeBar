@@ -23,7 +23,7 @@ enum LifecycleValidation {
                 try evidence(value.evidence)
             }
         }
-        for date in record.dates {
+        for date in record.dates + [record.recurrence.reminder].compactMap({ $0 }) {
             try evidence(date.evidence)
             guard !(date.timestamp != nil && date.dateOnly != nil),
                   date.timestamp.map(validDate) ?? true,
@@ -45,10 +45,21 @@ enum LifecycleValidation {
         try number(record.product.price)
         try evidence(record.product.categoryEvidence)
         try evidence(record.storage.evidence)
-        for date in [record.product.purchaseDate, record.openedAt].compactMap({ $0 }) {
+        for date in [record.product.purchaseDate, record.openedAt, record.lastSeenAt, record.completion?.happenedAt].compactMap({ $0 }) {
             guard validDate(date.value) else { throw Failure.invalidValue }
             try evidence(date.evidence)
         }
+        if let completion = record.completion {
+            guard validDate(completion.recordedAt), completion.happenedAt.map({ $0.value <= completion.recordedAt }) ?? true else { throw Failure.invalidValue }
+        }
+        if let days = record.afterOpeningDays {
+            guard days.value > 0 && days.value <= 36_500 else { throw Failure.invalidValue }
+            try evidence(days.evidence)
+            if record.product.safetySensitive {
+                guard [.user, .manufacturer, .officialGuidance].contains(days.evidence.source) else { throw Failure.invalidEvidence }
+            }
+        }
+        guard record.recurrence.completionDates?.allSatisfy(validDate) ?? true else { throw Failure.invalidValue }
         if record.product.safetySensitive {
             let sources: [DataSource] = [.user, .printedProduct, .manufacturer, .officialGuidance]
             for date in record.dates where date.evidence.verification != .unknown && date.evidence.verification != .needsConfirmation {

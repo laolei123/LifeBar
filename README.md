@@ -1,77 +1,77 @@
-# LifeBar — Phase 1.5
+# LifeBar — simplified MVP
 
 **Everything has a LifeBar. You don’t have to remember it all.**
 
-Local-first, no-login lifecycle management for everyday objects. Native SwiftUI and SwiftData, iOS 17+. This branch refactors the Phase 1 baseline (`3f2357f`) before production UI work. Existing later feature branches are preserved; they need deliberate integration with these changed APIs, not a blind merge.
+A local-first everyday-life utility for iPhone, built with SwiftUI and SwiftData (iOS 17+). Name-only recording, one primary time-based LifeBar, effortless completion/reset, and calm reminders. No login or cloud AI is required for basic manual management.
 
-Name is the only required item input. Expiry, consumption, usage, and recurring cycles are independent of categories. Unknown information remains unknown. Estimates carry sources and ranges. A LifeBar never certifies food or product safety, auto-discards an item, or requires daily recording.
+This scope supersedes Phase 1.5's four active engines and quantitative tracking. **Expiry** and **Cycle** are the only selectable engines. Existing quantity/usage data, IDs, images, operation history and Undo are retained as compatibility data; they do not drive MVP progress or input.
 
-## Source map
+## Current implementation status
+
+| Journey | On this branch |
+| --- | --- |
+| Manual name-only save, date/window editing, completion, opening correction, routine reset and Undo | Implemented in source; iOS runtime not verified |
+| Voice/text batch review | Reused on-device Speech controller plus a bounded offline English parser; atomic application and durable receipts; device behavior not verified |
+| Verified/estimated/unknown dates, date-only labels, original manufacturer dates | Supported; estimates are labeled, missing dates stay unknown, freeze/opening never extends original dates |
+| Four themes | Same home/editor/voice interactions; shared accents and fonts, segmented 8-Bit bar, haptics toggle; full visual/accessibility polish remains |
+| Photo/receipt recognition, cloud language understanding | Existing code retained on later feature branches; not integrated into this simplified branch |
+| Reminders | Pure grouped planning, quiet hours/snooze/deduplication; notification delivery is not integrated here |
+| Share cards, monthly summaries, widgets/shortcuts | Existing feature-branch work preserved; adapt it to the new timing/outcome contract before merging |
+
+This is a source refactor and working-flow implementation, **not a production-ready MVP claim**. No iOS build, XCTest execution, Simulator launch or device benchmark was possible in Linux.
+
+## Primary flows
+
+Save a name and return to your day. Add a date later if useful. Optional manual timing supports a user date/reminder or an estimated window; original recorded product dates remain visible and preserved. The row's primary action completes an expiry/unknown item or completes/resets a Cycle. One Undo restores the previous state. No daily consumption, quantities, calibration, accumulated usage, streaks or penalties are exposed.
+
+“Say or type a quick update” provides editable on-device dictation or text. The local fallback handles simple purchases, finished items, opening today/yesterday, replaced routines, name corrections and return-after-absence statements. Review once; ambiguous references require selecting the intended items. It is a bounded command grammar, **not general language understanding**. Unknown clauses fail without partially applying changes. Photo/receipt/cloud recognition remains a priority integration task, not a fake working button.
+
+## Structure
 
 ```text
-LifeBar/App/                  Existing minimal demo; name-only save and durable Undo
-LifeBar/LifeBar.entitlements   group.com.leisir.lifebar
-Shared/Models/                Stable item IDs, legacy columns, snapshots, operation log
-Shared/Lifecycle/             Grouped record, provenance, validation, pure engine, learning
-Shared/Services/              Single-writer atomic operations/batches and conflict-aware Undo
-Shared/Persistence/           App Group container, migration, image assets, lifecycle facts
-Shared/Input/                 Common proposals, validation, provider policy, recoverable drafts
-Shared/Reminders/             Pure digest/quiet-hours/snooze/deduplication planning
-Shared/Theme/                 Minimal / 8-Bit / Bloom / Paws state and presentation tokens
-Shared/Catalog/               40 reference presets; no generated purchased-product expiry
-Shared/Seed/                  Clearly marked demonstration items, safely removable
-LifeBarTests/                 107 XCTest methods; existing regressions plus new architecture tests
-scripts/                      Configuration, grammar and source-contract checks
-project.yml                   Recursive app/shared/test sources; iOS 17, Swift 5, Xcode 16
+LifeBar/App/                  Shared home and optional manual editor
+LifeBar/Components/           One time-based LifeBar renderer
+LifeBar/Features/Voice/        On-device Speech and editable batch review
+Shared/Lifecycle/             Two active time engines, evidence, optional date-only/range data
+Shared/Input/                 Validated proposals, bounded local commands, drafts/provider seams
+Shared/Services/              MVP facade plus transactional history/Undo engine
+Shared/Compatibility/         Old quantity calculations retained for records/regressions only
+Shared/Persistence/           App Group store, image deduplication, migration and lifecycle facts
+Shared/Theme/                 Minimal / 8-Bit / Bloom / Paws
+Shared/Reminders/             Calm grouped scheduling policy, not notification delivery
+LifeBarTests/                 129 XCTest methods written; not executed here
 ```
 
-Read [architecture](docs/ARCHITECTURE.md), [data model](docs/DATA_MODEL.md), [lifecycle specification](docs/LIFECYCLE.md), [provenance](docs/PROVENANCE.md), [migration](docs/MIGRATION.md), [operations](docs/OPERATIONS.md), [verification and remaining work](docs/VERIFICATION.md), and the [complete file manifest](docs/CHANGES.md).
+See [architecture](docs/ARCHITECTURE.md), [data model](docs/DATA_MODEL.md), [timing rules](docs/LIFECYCLE.md), [operations](docs/OPERATIONS.md), [provenance](docs/PROVENANCE.md), [migration](docs/MIGRATION.md), [verification](docs/VERIFICATION.md), [device acceptance tasks](docs/MVP_ACCEPTANCE.md), and [file manifest](docs/CHANGES.md).
 
-## Status
-
-Implemented in source: four lifecycle calculations, optional progress, evidence validation, atomic batches and Undo, quantity/usage/storage operations, local statistical estimates, deduplicated images, history events, migration adapter, draft recovery and provider orchestration. These Swift implementations have **not been compiled or runtime-tested** in this Linux environment.
-
-Architecturally prepared: shared input adapters, continuous OCR observations, storage-resource integration, four-theme presentation tokens, reminder scheduling policy, entitlement policy, and system-action request values. These interfaces are not production camera, AI, notification, widget, Siri, or subscription integrations. No fixed 15-item/5-scan limits are enforced locally. Actual future cloud quotas remain server responsibilities.
-
-Production UI, hardware capture, native OCR, barcode recognition, notification delivery, system extensions, StoreKit, attestation, real cloud providers, and a FoodKeeper dataset are not implemented on this branch. No new production screens were built.
-
-## Available Linux verification
+## Static verification on Linux
 
 ```sh
 python3 -m pip install PyYAML tree-sitter==0.27.0 tree-sitter-swift==0.7.4
 python3 scripts/static_audit.py
 python3 scripts/check_phase15_contracts.py
+python3 scripts/check_mvp_contracts.py
 python3 scripts/check_swift_syntax.py
 git diff --check
 ```
 
-These checks inspect source/configuration and parse grammar only. They cannot verify Swift SDK types, macro expansion, actor isolation, SQLite migration, app launch, or XCTest behavior. [Verification](docs/VERIFICATION.md) records actual results and release gates.
+These inspect source/configuration and grammar only. They do not type-check Swift, expand SwiftData macros or execute iOS behavior.
 
-## Required verification on macOS
+## Required Mac verification
 
-With Xcode 16+ and XcodeGen installed, from the repository root:
+With Xcode 16+ and XcodeGen installed:
 
 ```sh
-xcode-select -p
 xcodegen generate
 xcodebuild -list -project LifeBar.xcodeproj
 xcrun simctl list devices available
-```
-
-Choose an available iPhone Simulator UUID, then run:
-
-```sh
 SIMULATOR_ID="PASTE_AVAILABLE_IPHONE_SIMULATOR_UUID"
 mkdir -p TestResults
-xcodebuild build \
-  -project LifeBar.xcodeproj -scheme LifeBar \
+xcodebuild build -project LifeBar.xcodeproj -scheme LifeBar \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project LifeBar.xcodeproj -scheme LifeBar \
   -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-  CODE_SIGNING_ALLOWED=NO
-xcodebuild test \
-  -project LifeBar.xcodeproj -scheme LifeBar \
-  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
-  -resultBundlePath "TestResults/Phase15-$(date +%Y%m%d-%H%M%S).xcresult" \
-  CODE_SIGNING_ALLOWED=NO
+  -resultBundlePath "TestResults/MVP-$(date +%Y%m%d-%H%M%S).xcresult" CODE_SIGNING_ALLOWED=NO
 ```
 
-For a signed device/simulator launch, set `DEVELOPMENT_TEAM`, enable `com.leisir.lifebar` and `group.com.leisir.lifebar`, and verify App Group access. Open the generated project, launch the existing demo, save a name-only item, relaunch, exercise operations/Undo, and test a copy of a real Phase 1 App Group store. Never use the only copy of a user's database for migration testing. Do not merge for release until the migration fixtures, full XCTest suite and runtime checks succeed.
+Configure `DEVELOPMENT_TEAM`, bundle `com.leisir.lifebar` and App Group `group.com.leisir.lifebar` for signed device runs. Verify migration on a whole-container backup, persistence/relaunch, @Query refresh, microphone/Speech permission denial, on-device recognition availability, accessible layouts and the actual task benchmarks. Generated projects and results stay ignored.

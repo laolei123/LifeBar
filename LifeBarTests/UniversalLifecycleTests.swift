@@ -18,7 +18,7 @@ final class UniversalLifecycleTests: XCTestCase {
         for kind in [LifeBarType.expiry, .consumption, .usage, .cycle] {
             let record = LifecycleRecord(kind: kind)
             try LifecycleValidation.validate(record)
-            let result = LifecycleEngine.evaluate(record, createdAt: now, at: now)
+            let result = LegacyQuantityEngine.evaluate(record, createdAt: now, at: now)
             XCTAssertNil(result.progress)
             XCTAssertNil(result.deadlineRange)
             XCTAssertFalse(result.needsAttention)
@@ -31,7 +31,7 @@ final class UniversalLifecycleTests: XCTestCase {
         record.dates = [printed]
         record.estimatedDateRange = Sourced(value: DateRange(earliest: now.addingDays(5), latest: now.addingDays(8)), evidence: estimate)
         try LifecycleValidation.validate(record)
-        let result = LifecycleEngine.evaluate(record, createdAt: now, at: now.addingDays(5))
+        let result = LegacyQuantityEngine.evaluate(record, createdAt: now, at: now.addingDays(5))
         XCTAssertEqual(result.verification, .verified)
         XCTAssertEqual(result.progress?.lower, 0.5)
         XCTAssertEqual(record.dates, [printed])
@@ -39,7 +39,7 @@ final class UniversalLifecycleTests: XCTestCase {
     func testEstimatedExpiryHasRangeAndNoPrecisePercentage() {
         var record = LifecycleRecord(kind: .expiry)
         record.estimatedDateRange = Sourced(value: DateRange(earliest: now.addingDays(7), latest: now.addingDays(12)), evidence: estimate)
-        let result = LifecycleEngine.evaluate(record, createdAt: now, at: now)
+        let result = LegacyQuantityEngine.evaluate(record, createdAt: now, at: now)
         XCTAssertEqual(result.verification, .estimated)
         XCTAssertNil(result.progress)
         XCTAssertEqual(result.deadlineRange?.latest, now.addingDays(12))
@@ -47,7 +47,7 @@ final class UniversalLifecycleTests: XCTestCase {
     func testUnconfirmedDateDoesNotDriveCountdown() {
         var record = LifecycleRecord(kind: .expiry)
         record.dates = [LifecycleDate(label: .expiration, timestamp: now, evidence: Evidence(source: .legacy, verification: .needsConfirmation))]
-        let result = LifecycleEngine.evaluate(record, createdAt: now.addingDays(-1), at: now)
+        let result = LegacyQuantityEngine.evaluate(record, createdAt: now.addingDays(-1), at: now)
         XCTAssertNil(result.progress)
         XCTAssertNil(result.deadlineRange)
     }
@@ -55,7 +55,7 @@ final class UniversalLifecycleTests: XCTestCase {
         for label in [DateLabel.sellBy, .purchase] {
             var record = LifecycleRecord(kind: .expiry)
             record.dates = [LifecycleDate(label: label, timestamp: now, evidence: user)]
-            XCTAssertNil(LifecycleEngine.evaluate(record, createdAt: now.addingDays(-2), at: now).deadlineRange)
+            XCTAssertNil(LegacyQuantityEngine.evaluate(record, createdAt: now.addingDays(-2), at: now).deadlineRange)
         }
     }
     func testAIConfidenceCannotVerifyPrintedInformation() {
@@ -77,8 +77,8 @@ final class UniversalLifecycleTests: XCTestCase {
         var travel = Calendar(identifier: .gregorian)
         travel.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Tokyo"))
         let lastMinute = end.addingTimeInterval(-60)
-        XCTAssertGreaterThan(try XCTUnwrap(LifecycleEngine.evaluate(record, createdAt: start, at: lastMinute, calendar: travel).progress?.lower), 0)
-        XCTAssertEqual(LifecycleEngine.evaluate(record, createdAt: start, at: end).progress?.lower, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(LegacyQuantityEngine.evaluate(record, createdAt: start, at: lastMinute, calendar: travel).progress?.lower), 0)
+        XCTAssertEqual(LegacyQuantityEngine.evaluate(record, createdAt: start, at: end).progress?.lower, 0)
     }
     func testCivilDateFallDSTIsTwentyFiveHours() throws {
         let civil = CivilDate(year: 2026, month: 11, day: 1, timeZoneID: "America/New_York")
@@ -96,7 +96,7 @@ final class UniversalLifecycleTests: XCTestCase {
         record.consumption.remaining = Sourced(value: ValueRange(lower: 100, upper: 100), evidence: user)
         record.consumption.ratePerDay = Sourced(value: ValueRange(lower: 2, upper: 3), evidence: estimate)
         record.consumption.periodStartedAt = now
-        let result = LifecycleEngine.evaluate(record, createdAt: now, at: now.addingDays(30))
+        let result = LegacyQuantityEngine.evaluate(record, createdAt: now, at: now.addingDays(30))
         XCTAssertNil(result.progress)
         XCTAssertEqual(result.verification, .estimated)
         XCTAssertEqual(result.deadlineRange?.latest, now.addingDays(50))
@@ -106,15 +106,15 @@ final class UniversalLifecycleTests: XCTestCase {
         record.consumption.initial = Sourced(value: 100, evidence: user)
         record.consumption.measured = Sourced(value: 50, evidence: user)
         record.consumption.lastCalibration = now
-        XCTAssertEqual(LifecycleEngine.evaluate(record, createdAt: now, at: now).progress?.lower, 0.5)
-        XCTAssertNil(LifecycleEngine.evaluate(record, createdAt: now, at: now.addingDays(1)).progress)
+        XCTAssertEqual(LegacyQuantityEngine.evaluate(record, createdAt: now, at: now).progress?.lower, 0.5)
+        XCTAssertNil(LegacyQuantityEngine.evaluate(record, createdAt: now, at: now.addingDays(1)).progress)
     }
     func testUsageReferenceIsNotSafetyGuarantee() {
         var record = LifecycleRecord(kind: .usage)
         record.usage.accumulated = Sourced(value: 800, evidence: user)
         record.usage.baselineKnown = true
         record.usage.referenceLimit = Sourced(value: 800, evidence: estimate)
-        let result = LifecycleEngine.evaluate(record, createdAt: now, at: now)
+        let result = LegacyQuantityEngine.evaluate(record, createdAt: now, at: now)
         XCTAssertEqual(result.progress?.lower, 0)
         XCTAssertTrue(result.needsAttention)
         XCTAssertNotNil(result.safetyNotice)
@@ -127,7 +127,7 @@ final class UniversalLifecycleTests: XCTestCase {
         record.recurrence.intervalDays = Sourced(value: 1, evidence: user)
         record.recurrence.lastCompleted = Sourced(value: last, evidence: user)
         record.recurrence.timeZoneID = calendar.timeZone.identifier
-        let result = LifecycleEngine.evaluate(record, createdAt: last, at: last)
+        let result = LegacyQuantityEngine.evaluate(record, createdAt: last, at: last)
         XCTAssertEqual(try XCTUnwrap(result.deadlineRange).earliest.timeIntervalSince(last), 23 * 3600)
     }
     func testQuantityValidationRejectsNegativeNaNAndOverfull() {
@@ -211,7 +211,7 @@ final class StorageGuidanceTests: XCTestCase {
         var record = LifecycleRecord(kind: .expiry)
         record.dates = [LifecycleDate(label: .useBy, timestamp: now, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))]
         record.storage.condition = .frozen
-        let assessment = LifecycleEngine.evaluate(record, createdAt: now.addingDays(-10), at: now)
+        let assessment = LegacyQuantityEngine.evaluate(record, createdAt: now.addingDays(-10), at: now)
         XCTAssertTrue(assessment.needsAttention)
         XCTAssertTrue(assessment.message.contains("Use-by date reached"))
         XCTAssertNil(assessment.progress)
@@ -227,7 +227,7 @@ final class UncertaintyRegressionTests: XCTestCase {
         var record = LifecycleRecord(kind: .usage)
         record.usage.accumulated = Sourced(value: 8, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))
         record.usage.referenceLimit = Sourced(value: 800, evidence: Evidence(source: .manufacturer, verification: .estimated))
-        let result = LifecycleEngine.evaluate(record, createdAt: .now, at: .now)
+        let result = LegacyQuantityEngine.evaluate(record, createdAt: .now, at: .now)
         XCTAssertNil(result.progress)
     }
     func testHistoricalOrUnknownSourceCannotBeUpgradedByConfidenceFlag() {
@@ -262,7 +262,7 @@ final class ConsumptionCapacityTests: XCTestCase {
         var record = LifecycleRecord(kind: .consumption)
         record.consumption.periodStartedAt = start
         record.consumption.completedPeriods = [32, 35, 33].map { ConsumptionPeriod(durationDays: Double($0), initialQuantity: nil, unit: nil) }
-        let assessment = LifecycleEngine.evaluate(record, createdAt: start, at: start.addingDays(30))
+        let assessment = LegacyQuantityEngine.evaluate(record, createdAt: start, at: start.addingDays(30))
         XCTAssertNotNil(assessment.deadlineRange)
         XCTAssertNil(assessment.progress)
         XCTAssertEqual(assessment.verification, .estimated)

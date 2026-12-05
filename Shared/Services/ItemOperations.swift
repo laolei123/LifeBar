@@ -4,8 +4,21 @@ import SwiftData
 /// One serialized writer in the main app. Extensions submit requests; they must not write this store.
 @MainActor
 final class ItemOperations {
-    enum Failure: Error { case missingItem, invalidState, invalidInput, undoConflict, confirmationRequired, duplicateRequest }
+    enum Failure: LocalizedError {
+        case missingItem, invalidState, invalidInput, undoConflict, confirmationRequired, duplicateRequest
+        var errorDescription: String? {
+            switch self {
+            case .missingItem: "That item is no longer available. Review the selection."
+            case .invalidState: "This action does not apply to the item's current state."
+            case .invalidInput: "Check the name and dates, then try again."
+            case .undoConflict: "These items changed. Review them before retrying."
+            case .confirmationRequired: "Choose the items you mean before saving."
+            case .duplicateRequest: "This change was already saved."
+            }
+        }
+    }
     enum Command {
+        case complete(UUID, happenedAt: Date?, outcome: CompletionOutcome), seen(UUID), openOn(UUID, Date)
         case add(ItemSnapshot), update(ItemSnapshot), consume(UUID), discard(UUID), reset(UUID), query
         case partialConsume(UUID, Double)
         case adjustQuantity(UUID, Sourced<ValueRange>)
@@ -137,6 +150,37 @@ final class ItemOperations {
                     remember(item)
                     snapshot.apply(to: item)
                     event(item.id, .corrected)
+                case .complete(let id, let happenedAt, let outcome):
+                    let item = try active(id)
+                    guard happenedAt.map({ $0 <= now && $0 >= .distantPast }) ?? true else { throw Failure.invalidInput }
+                    remember(item)
+                    var record = try item.lifecycleRecord()
+                    record.completion = CompletionObservation(recordedAt: now, happenedAt: happenedAt.map {
+                        Sourced(value: $0, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))
+                    }, outcome: outcome)
+                    item.status = .consumed
+                    item.resolvedAt = now // Time recorded; actual completion may remain unknown.
+                    item.isFrozen = false; item.frozenAt = nil
+                    try item.setLifecycleRecord(record)
+                    event(id, .completed, happenedAt == nil ? "Completion date unknown" : nil)
+                case .seen(let id):
+                    let item = try active(id)
+                    remember(item)
+                    var record = try item.lifecycleRecord()
+                    record.lastSeenAt = Sourced(value: now, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))
+                    try item.setLifecycleRecord(record)
+                    event(id, .confirmedPresent)
+                case .openOn(let id, let opened):
+                    let item = try active(id)
+                    guard opened <= now, opened >= .distantPast else { throw Failure.invalidInput }
+                    var record = try item.lifecycleRecord()
+                    guard !item.isFrozen, record.storage.condition != .frozen else { throw Failure.invalidState }
+                    remember(item)
+                    record.openingState = .opened
+                    record.openedAt = Sourced(value: opened, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))
+                    item.isUnopened = false
+                    try item.setLifecycleRecord(record)
+                    event(id, .opened, "Opening date supplied or corrected")
                 case .consume(let id), .discard(let id):
                     let item = try active(id)
                     guard now >= item.createdAt else { throw Failure.invalidInput }
@@ -159,9 +203,15 @@ final class ItemOperations {
                 case .reset(let id):
                     let item = try find(id)
                     var record = try item.lifecycleRecord()
-                    guard record.kind == .cycle || record.kind == nil, now >= item.createdAt else { throw Failure.invalidState }
+                    guard record.primaryType == .cycle || record.kind == nil || record.kind == .usage, now >= item.createdAt else { throw Failure.invalidState }
                     remember(item)
                     record.kind = .cycle
+                    var dates = record.recurrence.completionDates ?? []
+                    if let previous = record.recurrence.lastCompleted?.value, !dates.contains(previous) { dates.append(previous) }
+                    if !dates.contains(now) { dates.append(now) }
+                    record.recurrence.completionDates = Array(dates.sorted().suffix(12))
+                    record.recurrence.reminder = nil
+                    record.completion = nil
                     record.recurrence.lastCompleted = Sourced(value: now, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))
                     var calendar = Calendar(identifier: .gregorian)
                     if let zone = record.recurrence.timeZoneID.flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }

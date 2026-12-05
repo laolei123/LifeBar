@@ -1,4 +1,12 @@
-# Provenance and uncertainty
+# MVP provenance addendum
+
+Only time-based Expiry/Cycle calculations are active. Quantity/usage evidence remains compatibility data. The small offline category dictionary uses `localRule / estimated` evidence and is correctable; it is not general AI recognition. Cloud results cannot claim local-rule authority. Missing manufacturer dates are never supplied by this dictionary or command parser.
+
+User dates/reminders, manufacturer labels, estimates/windows and unknown timing are separate. Completion observations distinguish actual known dates from dates merely recorded on return. `noLongerPresent` is not proof of consumption, utilization, waste or financial savings. Future monetary summaries need verified price, currency, outcome and applicable period; do not label estimated or counterfactual amounts “money saved.”
+
+The existing evidence/trust rules below continue to apply. Photo/receipt/Worker DTO translation is integration work, not a shipped recognition claim.
+
+## Evidence rules
 
 | Verification | Meaning | Presentation contract |
 | --- | --- | --- |

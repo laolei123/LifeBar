@@ -1,38 +1,15 @@
-# Data model
+# MVP data model
 
-| Persisted entity | Responsibility |
-| --- | --- |
-| `TrackedItem` | Stable UUID, name, legacy scalar columns, optional grouped JSON and image hash |
-| `OperationLog` | Ordered durable before/after or versioned batch payload, reversed flag, optional request receipt |
-| `ItemImageAsset` | One external-storage binary per SHA-256 hash |
-| `LifecycleHistoryEvent` | Typed lifecycle fact, item ID, originating operation ID, reversal state |
+The SwiftData entity set stays unchanged: `TrackedItem`, `OperationLog`, `ItemImageAsset`, `LifecycleHistoryEvent`. App Group and store name are unchanged. The refactor adds no new SQLite columns or entities.
 
-## Grouped record v2
+`PrimaryLifecycleType` is the only selectable engine vocabulary: Expiry / Cycle. Optional timing supports known dates, original printed labels, estimates/windows, after-opening periods and no known date. Categories remain independent and optional. One item exposes one primary time-based LifeBar.
 
-`LifecycleRecord` has a format version, revision and last modification timestamp. It contains an optional independent lifecycle type, product details, multiple labeled dates, an estimated date range, opening state/date, storage, consumption, usage and recurrence data. Imported events may be retained in its events array; new operation events live in the separate fact table.
+Existing `LifecycleRecord` format v2 remains readable. New members are optional: completion observation, last-seen date, after-opening days, recurring reminder, opt-in completion-history estimates and a small completion-date cache. Codable's optional decoding accepts old JSON without those keys. Unsupported versions/corrupt data still produce an error rather than an empty replacement.
 
-Product details: custom category, brand, product identifier, barcode, size, notes, optional sourced purchase date/price and optional currency. Privacy sensitivity and product-specific safety guidance are separate flags. Name is mandatory; no category, duration, quantity, date, unit, price, image or account is required.
+A `CompletionObservation` separates when the app recorded a change from an optional actual completion date. `usedUp` and `noLongerPresent` are different outcomes. “Old groceries are gone” records absence; it does not prove consumption, waste, a historical date or saved money. Presence confirmation records `lastSeenAt` and never changes expiry/opening/cycle dates.
 
-Dates retain individual IDs, printed labels (Best Before / Use By / Sell By / expiry / warranty / purchase / other), optional timestamp or civil date, original ambiguous text and evidence. A date without a resolved interpretation can be saved for confirmation. Estimated windows do not overwrite printed labels.
+Original manufacturer/printed dates are preserved as individual evidence-bearing labels. User reminders and estimated windows remain separate. The manual editor reads original dates but only changes its own recommended-date entry; a name-only correction preserves original estimate/interval provenance and time zone.
 
-Consumption: optional sourced initial amount, approximate remaining range, measured quantity, unit, rate range, calibration date, recent calibration cache, period anchor, recent observed completion periods and habit epoch. Recent caches retain at most 20 calibrations / 30 periods when changed through the engine. Complete historical facts remain in the event table. Users do not record daily consumption.
+Quantity/measurement/usage fields remain in stored v2 records and snapshots for compatibility. They are not exposed in MVP forms, new input or progress. The MVP facade rejects new quantitative records and changes to existing counters; it permits editing names/timing while preserving legacy metrics. Old low-level service commands remain compatibility APIs.
 
-Usage: optional sourced accumulated amount, explicit known-baseline flag, optional sourced reference limit, unit and manufacturer notes. Recording eight kilometers does not prove the total lifetime mileage is eight kilometers. A LifeBar is withheld until a baseline and limit are known.
-
-Recurrence: optional sourced calendar-day interval and sourced last completion, original time zone, optional manufacturer note. Recording a completed routine does not require knowing the next interval. Completion events persist independently.
-
-`Sourced<T>` associates every lifecycle measurement/recommendation with evidence. Observed operation times and typed facts identify when a user correction occurred. Fact payloads retain calibrated ranges, usage deltas, units and observed durations, rather than relying on prose parsing.
-
-## Compatibility
-
-Phase 1 scalar columns retain their names and types to avoid destructive renames. In particular, legacy nonoptional `expiryDate` is **not an authoritative deadline for v2 records**. For a new unknown item its compatibility column equals creation time; its actual record contains no date. Do not display, query or schedule that compatibility value. The engine and new demo use only the grouped record. Similarly a legacy zero price is not a verified free product; v2 price/currency remain absent unless supplied.
-
-Old snapshot JSON omits the new optional members and remains decodable. The v2 batch log stores all affected IDs with before/after snapshots; images are referenced, not copied. Snapshots include every persisted item field, checked by `check_phase15_contracts.py`.
-
-Categories: Uncategorized, Food, Pets, Beauty and Skincare, Household, Automotive, Plants and Gardening, Fitness and Sports, Documents, Electronics, Personal Care, Office Supplies and Custom. Custom category text is optional and correctable. The legacy `gear` raw value is retained for old records/history; its display category is Household. AI classification is a recommendation interface, not a live implemented classifier.
-
-## Validation and scaling
-
-Reject empty names, invalid enum storage, non-finite/negative quantities/prices, reversed ranges, remaining amounts beyond a known initial amount, invalid civil dates/zones, invalid intervals, inconsistent resolution/frozen states and unsubstantiated verification. Revisions reject stale full-record updates. Missing values remain valid.
-
-Grouped metadata favors safe schema evolution and simple local logic over fine-grained SQL filtering. Current mutation APIs return the full inventory to preserve Phase 1 callers, so their readback is O(n). The 1,000-item persistence and 10,000-assessment performance tests are written but unexecuted. Migration currently materializes all pending rows in one atomic context; profile it with large real stores before release. No claims of large-inventory latency or memory performance have been verified.
+Image bytes are still deduplicated by SHA-256; logs reference assets, old bytes remain readable, and no history/asset pruning deletes data needed by Undo. History is append-only, so database size is not bounded. The existing full-inventory readback and grouped JSON filtering remain O(n); profile real usage before adding indexing or complex caches.

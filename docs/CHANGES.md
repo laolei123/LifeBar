@@ -1,24 +1,37 @@
-# Phase 1.5 file manifest
+# Simplified MVP file manifest
 
-Branch: `refactor/phase1-5-universal`, based on Phase 1 `main` (`3f2357f`).
+Branch: `refactor/mvp-simplification`, based on `4d7c2ed`. No user database, old record, history or Undo payload was deleted. Other feature branches remain preserved.
 
 ## Created
 
+- `LifeBar/App/ManualItemEditor.swift`
+- `LifeBar/Components/TimeLifeBar.swift`
+- `LifeBar/Features/Voice/QuickCommandSheet.swift`
+- `LifeBar/Features/Voice/SpeechController.swift`
+- `LifeBarTests/MVPSimplificationTests.swift`
+- `Shared/Compatibility/LegacyQuantityEngine.swift`
+- `Shared/Input/LocalCommandParser.swift`
+- `Shared/Lifecycle/CompletionTiming.swift`
+- `Shared/Services/MVPItemService.swift`
+- `Shared/Services/ManualItemDraft.swift`
+- `docs/MVP_ACCEPTANCE.md`
+- `scripts/check_mvp_contracts.py`
+
+## Modified
+
+- `AUDIT.md`
+- `LifeBar/App/RootView.swift`
 - `LifeBarTests/InputAndReminderTests.swift`
 - `LifeBarTests/PersistenceMigrationTests.swift`
 - `LifeBarTests/UniversalLifecycleTests.swift`
-- `LifeBarTests/UniversalOperationsTests.swift`
-- `Shared/Input/InputApplicationService.swift`
-- `Shared/Input/InputDraftStore.swift`
+- `README.md`
 - `Shared/Input/StructuredInput.swift`
-- `Shared/Lifecycle/ConsumptionLearning.swift`
 - `Shared/Lifecycle/LifecycleEngine.swift`
 - `Shared/Lifecycle/LifecycleRecord.swift`
 - `Shared/Lifecycle/LifecycleValidation.swift`
-- `Shared/Persistence/ItemAssets.swift`
-- `Shared/Persistence/Phase15Migration.swift`
+- `Shared/Models/ItemEnums.swift`
 - `Shared/Reminders/ReminderPolicy.swift`
-- `Shared/Theme/ThemeConfiguration.swift`
+- `Shared/Services/ItemOperations.swift`
 - `docs/ARCHITECTURE.md`
 - `docs/CHANGES.md`
 - `docs/DATA_MODEL.md`
@@ -27,31 +40,14 @@ Branch: `refactor/phase1-5-universal`, based on Phase 1 `main` (`3f2357f`).
 - `docs/OPERATIONS.md`
 - `docs/PROVENANCE.md`
 - `docs/VERIFICATION.md`
-- `scripts/check_phase15_contracts.py`
-- `scripts/check_swift_syntax.py`
-
-## Modified
-
-- `.gitignore`
-- `AUDIT.md`
-- `LifeBar/App/RootView.swift`
-- `LifeBarTests/ItemOperationsTests.swift`
-- `LifeBarTests/LifeBarCoreTests.swift`
-- `LifeBarTests/LifeBarDateTests.swift`
-- `README.md`
-- `Shared/Catalog/ItemPreset.swift`
-- `Shared/Catalog/PresetCatalog.swift`
-- `Shared/Config/Config.swift`
-- `Shared/Models/ItemEnums.swift`
-- `Shared/Models/OperationLog.swift`
-- `Shared/Models/TrackedItem+HP.swift`
-- `Shared/Models/TrackedItem.swift`
-- `Shared/Persistence/AppGroupDefaults.swift`
-- `Shared/Persistence/SharedModelContainer.swift`
-- `Shared/Seed/SampleFridgeSeeder.swift`
-- `Shared/Services/ItemOperations.swift`
 - `project.yml`
+
+## Moved
+
+- `Shared/Lifecycle/ConsumptionLearning.swift` → `Shared/Compatibility/ConsumptionLearning.swift`
 
 ## Removed
 
-No files removed. Three regression method names changed to reflect intentional freeze/storage semantics. Fixed local paywall constants and the client shared-secret placeholder were removed; earlier feature branches are preserved.
+None.
+
+The original quantitative tests remain compatibility regressions. No XCTest methods were removed; 22 new methods bring the written total to 129. Native Speech code was reused from the preserved Phase 3B branch and decoupled from its old Worker error type.

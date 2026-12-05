@@ -1,25 +1,14 @@
-# Phase 1.5 audit findings
+# Final MVP scope reconciliation
 
-Baseline inspected: Phase 1 commit `3f2357f` on `main`. Existing SwiftUI/SwiftData/App Group/transaction/history/Undo and 21 test scenarios were retained. Later feature branches were not overwritten.
+This pass supersedes the four-engine, quantitative Phase 1.5 product direction while preserving its sound persistence, App Group, transaction/history/Undo, assets, evidence and testing infrastructure.
 
-| Finding | Change |
-| --- | --- |
-| Mandatory date/cycle/category forced precise countdowns | Name-only init and grouped optional lifecycle data; unknown progress remains absent |
-| Only expiry/cycle and Food/Gear assumptions | Four lifecycle kinds; independent extensible categories/custom labels; legacy Gear compatibility |
-| No provenance or uncertainty | Sourced values, verification rules, multiple labeled/civil dates and ranges; AI cannot claim verification |
-| Catalog durations/prices treated as purchased-product facts | Retain reference catalog, create unknown lifecycle/price; sensitive products use product instructions |
-| Freeze/thaw extended expiry and moved creation | Separate storage events; preserve dates; frozen progress suppressed and reached Use By warning retained |
-| Opening replaced dates/start | Record actual opening separately; applicable guidance interface, no universal extension/countdown |
-| Quantity/usage and incomplete transitions absent | Partial consumption/calibration/replenishment/usage/routine operations; unknowns do not block actual event recording |
-| Queries occupied Undo | Read-only path has no log/sequence; legacy Query entries skipped |
-| One operation/item per transaction | Atomic multi-command batches, one durable Undo, whole-batch conflict checks and request receipts |
-| Snapshot bytes duplicated images | Content-addressed external assets and hash references in new logs; old log bytes preserved |
-| No consumption learning | Local weighted periods/calibration estimates, variation/outlier handling, comparable package sizes, habit reset |
-| Unvalidated input could overwrite evidence | Common typed input, confirmed bulk actions, provenance trust boundary, metadata patches preserving dates |
-| No interruption recovery | Atomic protected local draft files, save-before-request, durable replay protection |
-| Preliminary fixed paywall limits in core | Remove hard local limits; optional entitlement policy and usage observations |
-| Lowest HP demo default | Alphabetical minimal demo, neutral unknowns, no default numeric countdown or warning animation |
-| No explicit migration strategy | Additive columns/entities, idempotent adapter, old-log equivalence and frozen Phase 1 disk fixtures |
-| Future integrations mixed with core promises | Explicit four-theme/reminder/input/system interfaces; implemented/prepared/unimplemented status documented |
+- Active selection/calculation is Expiry or Cycle, one time-based LifeBar. Stored consumption/usage data is retained; compatibility calculations move under `Shared/Compatibility`.
+- New input rejects stock amounts, calibration and mileage tracking. Manual name/date edits preserve old counters and original evidence.
+- Completion/presence have explicit semantics: unknown historical dates remain unknown; absence is not proof of utilization/savings. Presence confirmation cannot reset expiry.
+- Basic manual entry/edit/completion/opening correction/reset/Undo is exposed in the existing app without AI. No forced category, date or daily event entry.
+- The native Speech controller is reused from the preserved Phase 3B branch with independent local command/review/application paths. Simple requests and the three supplied examples are covered by written tests. Rich language/photo/receipt integration remains pending.
+- All four themes share the same views and interactions. No punitive/game/stock dashboard was added. Further polish and hardware/accessibility checks remain.
+- Secondary-feature code remains preserved on its existing branches; its old quantitative interfaces require adaptation before merge.
+- No user data/store/history is deleted. New format-v2 record fields are optional; the existing migration strategy and frozen Phase 1 fixtures remain.
 
-Static verification passed; iOS compilation, XCTest execution, real migration, persistence behavior, performance and accessibility remain unverified. Full details and release gates: [verification](docs/VERIFICATION.md), [migration](docs/MIGRATION.md), [architecture](docs/ARCHITECTURE.md). No production-readiness claim is made from static validation.
+Actual static results, unverified behavior and remaining implementation are recorded in [verification](docs/VERIFICATION.md). The target journeys and real-device evaluation protocol are in [acceptance](docs/MVP_ACCEPTANCE.md). There is no production-readiness or benchmark claim.

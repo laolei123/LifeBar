@@ -91,7 +91,7 @@ final class InputAndReminderTests: XCTestCase {
     }
     func testReplenishmentCanTargetACompletedItem() throws {
         let container = SharedModelContainer.inMemory(), writer = ItemOperations(container: container)
-        let item = TrackedItem(name: "Cat food", lifeBarType: .consumption, createdAt: now)
+        let item = TrackedItem(name: "Cat food", lifeBarType: .cycle, createdAt: now)
         try writer.execute(.add(ItemSnapshot(item)), at: now)
         let inventory = try writer.execute(.consume(item.id), at: now.addingDays(30))
         let proposal = InputProposal(requestID: UUID(), method: .voice, intents: [StructuredIntent(action: .replenish, targetIDs: [item.id])])
