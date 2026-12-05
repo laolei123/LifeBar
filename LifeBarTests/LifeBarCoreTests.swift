@@ -17,7 +17,7 @@ final class LifeBarCoreTests: XCTestCase {
         let now = Date()
         let item = TrackedItem(name: "Milk", category: .food, icon: "milk",
                                lifespanDays: 10, start: now.addingTimeInterval(-5 * day))
-        XCTAssertEqual(item.hpPercentage(at: now), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(item.hpPercentage(at: now) ?? -.infinity, 0.5, accuracy: 0.0001)
         XCTAssertEqual(item.hpLevel(at: now), .warning)
     }
 
@@ -27,7 +27,7 @@ final class LifeBarCoreTests: XCTestCase {
                                lifespanDays: 5, start: now.addingTimeInterval(-8 * day))
         XCTAssertEqual(item.hpPercentage(at: now), 0)
         XCTAssertTrue(item.isExpired(at: now))
-        XCTAssertEqual(item.remainingLabel(at: now), "Expired")
+        XCTAssertEqual(item.remainingLabel(at: now), "Recorded date reached")
     }
 
     func testHPLevels() {
@@ -38,16 +38,16 @@ final class LifeBarCoreTests: XCTestCase {
         XCTAssertEqual(HPLevel(percentage: 0.05, isFrozen: true), .frozen)
     }
 
-    func testFrozenHPIsPaused() {
+    func testFrozenDoesNotPauseRecordedDeadline() {
         let start = Date()
         let item = TrackedItem(name: "Chicken", category: .food, icon: "poultry",
                                lifespanDays: 10, start: start)
-        // Freeze at day 5 (HP 50%); decay stays paused.
+        // Freezing cannot conceal or extend a recorded product date.
         let frozenAt = start.addingTimeInterval(5 * day)
         item.isFrozen = true
         item.frozenAt = frozenAt
 
-        XCTAssertEqual(item.hpPercentage(at: frozenAt.addingTimeInterval(40 * day)), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(item.hpPercentage(at: frozenAt.addingTimeInterval(40 * day)), 0)
         XCTAssertEqual(item.hpLevel(at: frozenAt), .frozen)
     }
 
@@ -71,7 +71,8 @@ final class LifeBarCoreTests: XCTestCase {
         let sauce = try XCTUnwrap(PresetCatalog.preset(id: "pasta_sauce"))
         let item = sauce.makeItem()
         XCTAssertTrue(item.isUnopened)
-        XCTAssertEqual(item.openedLifespanDays, 5)
+        XCTAssertNil(item.openedLifespanDays)
+        XCTAssertNil(try item.lifecycleRecord().kind)
         XCTAssertEqual(item.status, .active)
     }
 
@@ -93,7 +94,8 @@ final class LifeBarCoreTests: XCTestCase {
         XCTAssertTrue(defaults.bool(forKey: DefaultsKey.isExploringSampleFridge))
 
         let spinach = try XCTUnwrap(items.first { $0.name == "Organic Spinach" })
-        XCTAssertEqual(spinach.hpPercentage, 0.15, accuracy: 0.01)
+        XCTAssertNil(spinach.hpPercentage)
+        XCTAssertNotNil(try spinach.assessment().deadlineRange)
 
         try SampleFridgeSeeder.clearSamples(in: context, defaults: defaults)
         XCTAssertEqual(try context.fetchCount(FetchDescriptor<TrackedItem>()), 0)

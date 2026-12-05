@@ -22,24 +22,26 @@ final class TrackedItem {
     @Attribute(.unique) var id: UUID = UUID()
     var lifeBarTypeRaw: String = LifeBarType.expiry.rawValue
     var name: String = ""
+    var lifecycleData: Data?
+    var imageAssetID: String?
     var categoryRaw: String = ItemCategory.food.rawValue
     /// Icon key ("vegetable", "air_filter", …) or a raw SF Symbol name.
     /// Resolve with `IconCatalog.symbolName(for:category:)`.
     var icon: String = "food"
-    /// Start of the *current* lifespan (reset on Replace / Open).
+    /// Legacy period anchor; opening never changes item creation time.
     var createdAt: Date = Date.now
+    /// Legacy storage column. Authoritative deadlines live in lifecycleData; unknown items never expose this value.
     var expiryDate: Date = Date.now
     /// Duration used when Reset starts a new cycle.
     var cycleDays: Int = 1
     var estimatedPrice: Double = 0.0
     var statusRaw: String = ItemStatus.active.rawValue
 
-    /// HP pauses at frozenAt. Thaw shifts both dates by the frozen duration.
+    /// Compatibility flags; storage events never extend printed dates.
     var isFrozen: Bool = false
     var frozenAt: Date?
 
-    /// Shows the "Unopened" badge + "Open" pill. Opening restarts the countdown
-    /// with `openedLifespanDays`.
+    /// Legacy opening metadata. Actual opening events are recorded separately; no generic countdown is applied.
     var isUnopened: Bool = false
     var openedLifespanDays: Int?
 
@@ -56,13 +58,13 @@ final class TrackedItem {
     // MARK: Typed accessors (spec names)
 
     var category: ItemCategory {
-        get { ItemCategory(rawValue: categoryRaw) ?? .food }
+        get { categoryRaw == "gear" ? .household : (ItemCategory(rawValue: categoryRaw) ?? .uncategorized) }
         set { categoryRaw = newValue.rawValue }
     }
 
-    var lifeBarType: LifeBarType {
-        get { LifeBarType(rawValue: lifeBarTypeRaw) ?? .expiry }
-        set { lifeBarTypeRaw = newValue.rawValue }
+    var lifeBarType: LifeBarType? {
+        get { LifeBarType(rawValue: lifeBarTypeRaw) }
+        set { lifeBarTypeRaw = newValue?.rawValue ?? "" }
     }
 
     var status: ItemStatus {
@@ -75,12 +77,12 @@ final class TrackedItem {
     init(
         id: UUID = UUID(),
         name: String,
-        category: ItemCategory,
-        icon: String,
+        category: ItemCategory = .uncategorized,
+        icon: String = "shippingbox",
         lifeBarType: LifeBarType? = nil,
         createdAt: Date = .now,
-        expiryDate: Date,
-        cycleDays: Int,
+        expiryDate: Date? = nil,
+        cycleDays: Int = 0,
         estimatedPrice: Double = 0.0,
         status: ItemStatus = .active,
         isFrozen: Bool = false,
@@ -94,11 +96,11 @@ final class TrackedItem {
         self.id = id
         self.name = name
         self.categoryRaw = category.rawValue
-        self.lifeBarTypeRaw = (lifeBarType ?? (category == .gear ? .cycle : .expiry)).rawValue
+        self.lifeBarTypeRaw = (lifeBarType ?? (expiryDate == nil ? nil : .expiry))?.rawValue ?? ""
         self.icon = icon
         self.createdAt = createdAt
-        self.expiryDate = expiryDate
-        self.cycleDays = max(1, cycleDays)
+        self.expiryDate = expiryDate ?? createdAt // Legacy column only; never used for a new unknown lifecycle.
+        self.cycleDays = max(0, cycleDays)
         self.estimatedPrice = estimatedPrice
         self.statusRaw = status.rawValue
         self.isFrozen = isFrozen
@@ -108,6 +110,16 @@ final class TrackedItem {
         self.photoData = photoData
         self.resolvedAt = resolvedAt
         self.isSample = isSample
+        if expiryDate == nil {
+            // Codable encoding cannot fail for this empty record; retain a visible error if future changes do.
+            do {
+                var record = LifecycleRecord(kind: lifeBarType)
+                record.openingState = isUnopened ? .unopened : .unknown
+                if estimatedPrice.isFinite && estimatedPrice > 0 { record.product.price = Sourced(value: estimatedPrice, evidence: Evidence(source: .user, verification: .estimated)) }
+                lifecycleData = try JSONEncoder().encode(record)
+            }
+            catch { preconditionFailure("Empty lifecycle record encoding failed: \(error)") }
+        }
     }
 
     /// Convenience: start a fresh lifespan of `days` from `start`.
@@ -129,7 +141,7 @@ final class TrackedItem {
             name: name,
             category: category,
             icon: icon,
-            lifeBarType: lifeBarType,
+            lifeBarType: lifeBarType ?? .expiry,
             createdAt: start,
             expiryDate: start.addingDays(days),
             cycleDays: days,
@@ -175,5 +187,25 @@ extension TrackedItem {
 extension Date {
     func addingDays(_ days: Int) -> Date {
         addingTimeInterval(Double(days) * TrackedItem.secondsPerDay)
+    }
+}
+
+extension TrackedItem {
+    func lifecycleRecord() throws -> LifecycleRecord {
+        if let data = lifecycleData {
+            let record = try JSONDecoder().decode(LifecycleRecord.self, from: data)
+            guard record.version == 2 else { throw LifecycleValidation.Failure.unsupportedVersion }
+            return record
+        }
+        var record = LifecycleRecord.legacy(kind: lifeBarType, createdAt: createdAt,
+                                            expiry: expiryDate, cycleDays: cycleDays)
+        record.openingState = isUnopened ? .unopened : .unknown
+        if estimatedPrice > 0 { record.product.price = Sourced(value: estimatedPrice, evidence: Evidence(source: .legacy, verification: .needsConfirmation)) }
+        return record
+    }
+    func setLifecycleRecord(_ record: LifecycleRecord) throws {
+        try LifecycleValidation.validate(record)
+        lifecycleData = try JSONEncoder().encode(record)
+        lifeBarTypeRaw = record.kind?.rawValue ?? ""
     }
 }

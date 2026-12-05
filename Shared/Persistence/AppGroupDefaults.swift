@@ -32,7 +32,7 @@ enum DefaultsKey {
     static let digestMinute = "digestMinute"
 }
 
-/// Monthly AI-scan counter for the free tier (resets automatically each month).
+/// Usage observation only; independent of entitlement/purchase policy.
 enum AIScanQuota {
 
     private static var defaults: UserDefaults { .appGroup }
@@ -55,8 +55,9 @@ enum AIScanQuota {
         return defaults.integer(forKey: DefaultsKey.aiScanCount)
     }
 
-    static func remaining(isPro: Bool, now: Date = .now) -> Int {
-        isPro ? .max : max(0, Config.FreeTier.maxAIScansPerMonth - usedThisMonth(now: now))
+    /// No product limits are enforced during Phase 1.5. Server-backed policy can supply a limit later.
+    static func remaining(limit: Int? = nil, now: Date = .now) -> Int? {
+        limit.map { max(0, $0 - usedThisMonth(now: now)) }
     }
 
     static func recordScan(now: Date = .now) {

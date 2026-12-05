@@ -1,188 +1,421 @@
 import Foundation
 import SwiftData
 
-/// All mutations and their log entry are saved together in a dedicated context.
-/// Pass value snapshots across actor boundaries, never SwiftData model objects.
+/// One serialized writer in the main app. Extensions submit requests; they must not write this store.
 @MainActor
 final class ItemOperations {
-    enum Failure: Error { case missingItem, invalidState, invalidInput, undoConflict }
+    enum Failure: Error { case missingItem, invalidState, invalidInput, undoConflict, confirmationRequired, duplicateRequest }
     enum Command {
-        case add(ItemSnapshot)
-        case update(ItemSnapshot)
-        case consume(UUID)
-        case discard(UUID)
-        case reset(UUID)
-        case query
+        case add(ItemSnapshot), update(ItemSnapshot), consume(UUID), discard(UUID), reset(UUID), query
+        case partialConsume(UUID, Double)
+        case adjustQuantity(UUID, Sourced<ValueRange>)
+        case calibrate(UUID, Sourced<ValueRange>)
+        case replenish(UUID, Sourced<Double>?)
+        case accumulateUsage(UUID, Double)
+        case open(UUID), storage(UUID, StorageState), freeze(UUID, Bool)
+        case category(UUID, ItemCategory, String?)
+        case resetPrediction(UUID)
+        /// Explicit confirmation and compatible quantities/dates are required. Purchases never auto-merge.
+        case merge(target: UUID, source: UUID, confirmed: Bool)
     }
-
-    private let context: ModelContext
-
+    private let container: ModelContainer
+    private var context: ModelContext
     init(container: ModelContainer) {
+        self.container = container
         context = ModelContext(container)
         context.autosaveEnabled = false
     }
-
+    private func refresh() {
+        context = ModelContext(container)
+        context.autosaveEnabled = false
+    }
+    private func optionalFind(_ id: UUID) throws -> TrackedItem? {
+        var descriptor = FetchDescriptor(predicate: TrackedItem.predicate(id: id))
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
     private func find(_ id: UUID) throws -> TrackedItem {
-        let items = try context.fetch(FetchDescriptor(predicate: TrackedItem.predicate(id: id)))
-        guard let item = items.first else { throw Failure.missingItem }
+        guard let item = try optionalFind(id) else { throw Failure.missingItem }
         return item
     }
-
+    private func active(_ id: UUID) throws -> TrackedItem {
+        let item = try find(id)
+        guard item.status == .active else { throw Failure.invalidState }
+        return item
+    }
     private func validate(_ item: TrackedItem) throws {
         guard !item.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              item.cycleDays > 0, item.estimatedPrice.isFinite, item.estimatedPrice >= 0,
+              item.estimatedPrice.isFinite, item.estimatedPrice >= 0,
               item.createdAt.timeIntervalSinceReferenceDate.isFinite,
               item.expiryDate.timeIntervalSinceReferenceDate.isFinite,
-              item.expiryDate > item.createdAt,
+              item.cycleDays >= 0,
               ItemCategory(rawValue: item.categoryRaw) != nil,
-              LifeBarType(rawValue: item.lifeBarTypeRaw) != nil,
+              item.lifeBarTypeRaw.isEmpty || LifeBarType(rawValue: item.lifeBarTypeRaw) != nil,
               ItemStatus(rawValue: item.statusRaw) != nil,
               item.isFrozen == (item.frozenAt != nil),
-              item.frozenAt.map({ $0 >= item.createdAt && $0 < item.expiryDate }) ?? true,
-              item.openedLifespanDays.map({ $0 > 0 }) ?? true,
-              !item.isUnopened || item.openedLifespanDays != nil,
+              item.frozenAt.map({ $0 >= item.createdAt && $0.timeIntervalSinceReferenceDate.isFinite }) ?? true,
               (item.status == .active) == (item.resolvedAt == nil),
               item.status == .active || !item.isFrozen,
               item.resolvedAt.map({ $0.timeIntervalSinceReferenceDate.isFinite && $0 >= item.createdAt }) ?? true
         else { throw Failure.invalidInput }
+        if item.lifecycleData == nil {
+            guard item.expiryDate > item.createdAt, item.cycleDays > 0 else { throw Failure.invalidInput }
+        }
+        let record = try item.lifecycleRecord()
+        if item.lifecycleData != nil {
+            guard item.lifeBarTypeRaw == (record.kind?.rawValue ?? "") else { throw Failure.invalidInput }
+        }
+        try LifecycleValidation.validate(record)
     }
-
-    private func nextSequence() throws -> Int {
-        let logs = try context.fetch(FetchDescriptor<OperationLog>(sortBy: [SortDescriptor(\.sequence, order: .reverse)]))
-        return (logs.first?.sequence ?? 0) + 1
-    }
-
-    /// Query is logged but read-only; Undo acknowledges it without changing items.
-    @discardableResult
-    func execute(_ command: Command, at now: Date = .now) throws -> [ItemSnapshot] {
-        do {
-            guard now.timeIntervalSinceReferenceDate.isFinite else { throw Failure.invalidInput }
-            var before: ItemSnapshot?
-            var item: TrackedItem?
-            let kind: String
-            switch command {
-            case .add(let snapshot):
-                guard try context.fetchCount(FetchDescriptor(predicate: TrackedItem.predicate(id: snapshot.id))) == 0,
-                      snapshot.statusRaw == ItemStatus.active.rawValue else { throw Failure.invalidInput }
-                kind = "Add"
-                let added = snapshot.makeItem()
-                context.insert(added)
-                item = added
-            case .update(let snapshot):
-                kind = "Update"
-                let existing = try find(snapshot.id)
-                guard existing.status == .active, snapshot.statusRaw == ItemStatus.active.rawValue else { throw Failure.invalidState }
-                before = ItemSnapshot(existing)
-                snapshot.apply(to: existing)
-                item = existing
-            case .consume(let id), .discard(let id):
-                let existing = try find(id)
-                guard existing.status == .active else { throw Failure.invalidState }
-                before = ItemSnapshot(existing)
-                if case .consume = command {
-                    kind = "Consume"
-                    existing.status = .consumed
-                } else {
-                    kind = "Discard"
-                    existing.status = .discarded
-                }
-                existing.resolvedAt = now
-                existing.isFrozen = false
-                existing.frozenAt = nil
-                item = existing
-            case .reset(let id):
-                kind = "Reset"
-                let existing = try find(id)
-                guard existing.lifeBarType == .cycle, now >= existing.createdAt else { throw Failure.invalidState }
-                before = ItemSnapshot(existing)
-                existing.createdAt = now
-                existing.expiryDate = now.addingDays(existing.cycleDays)
-                existing.status = .active
-                existing.resolvedAt = nil
-                existing.isFrozen = false
-                existing.frozenAt = nil
-                item = existing
-            case .query:
-                kind = "Query"
+    private func deduplicateImage(_ item: TrackedItem) throws {
+        if let bytes = item.photoData {
+            let key = ItemImageAsset.key(for: bytes)
+            var descriptor = FetchDescriptor<ItemImageAsset>(predicate: #Predicate { $0.id == key })
+            descriptor.fetchLimit = 1
+            if try context.fetch(descriptor).isEmpty { context.insert(ItemImageAsset(bytes: bytes)) }
+            item.imageAssetID = key
+            item.photoData = nil
+        }
+        if let key = item.imageAssetID {
+            guard try context.fetchCount(FetchDescriptor<ItemImageAsset>(predicate: #Predicate { $0.id == key })) > 0 else {
+                throw Failure.invalidInput
             }
-            if let item { try validate(item) }
-            let encoder = JSONEncoder()
-            let after = item.map(ItemSnapshot.init)
-            let log = OperationLog(kind: kind, itemID: item?.id, timestamp: now,
-                                   before: try before.map { try encoder.encode($0) },
-                                   after: try after.map { try encoder.encode($0) },
-                                   sequence: try nextSequence())
-            context.insert(log)
-            let result = try context.fetch(FetchDescriptor<TrackedItem>(sortBy: [SortDescriptor(\.name)]))
-                .map(ItemSnapshot.init)
-            try context.save()
-            return result
-        } catch {
-            context.rollback()
-            throw error
         }
     }
-
-    /// Undo the latest outstanding operation, including across app relaunches.
+    private func nextSequence() throws -> Int {
+        var descriptor = FetchDescriptor<OperationLog>(sortBy: [SortDescriptor(\.sequence, order: .reverse)])
+        descriptor.fetchLimit = 1
+        let current = try context.fetch(descriptor).first?.sequence ?? 0
+        guard current < Int.max else { throw Failure.invalidState }
+        return current + 1
+    }
+    private func readAll() throws -> [ItemSnapshot] {
+        try context.fetch(FetchDescriptor<TrackedItem>(sortBy: [SortDescriptor(\.name)])).map(ItemSnapshot.init)
+    }
+    func hasApplied(_ id: UUID) throws -> Bool {
+        let receiptContext = ModelContext(container)
+        let lookup: UUID? = id
+        return try receiptContext.fetchCount(FetchDescriptor<OperationLog>(predicate: #Predicate { $0.requestID == lookup })) > 0
+    }
     @discardableResult
-    func undo() throws -> Bool {
+    func execute(_ command: Command, at now: Date = .now) throws -> [ItemSnapshot] {
+        try executeBatch([command], at: now)
+    }
+    /// Validate/commit all changes and one durable Undo record in one save; failure rolls everything back.
+    @discardableResult
+    func executeBatch(_ commands: [Command], at now: Date = .now, requestID: UUID? = nil) throws -> [ItemSnapshot] {
+        refresh()
         do {
-            let logs = try context.fetch(FetchDescriptor<OperationLog>(
-                predicate: #Predicate<OperationLog> { $0.undone == false },
-                sortBy: [SortDescriptor(\.sequence, order: .reverse)]))
-            guard let log = logs.first else { return false }
-            if let id = log.itemID {
-                let current = try find(id)
-                let decoder = JSONDecoder()
-                guard let after = log.after,
-                      ItemSnapshot(current) == (try decoder.decode(ItemSnapshot.self, from: after))
-                else { throw Failure.undoConflict }
-                if let data = log.before {
-                    try decoder.decode(ItemSnapshot.self, from: data).apply(to: current)
-                } else {
-                    context.delete(current)
+            guard now.timeIntervalSinceReferenceDate.isFinite else { throw Failure.invalidInput }
+            if let requestID, try hasApplied(requestID) { throw Failure.duplicateRequest }
+            var before: [UUID: ItemSnapshot] = [:]
+            var touched = Set<UUID>()
+            var events: [(UUID, LifecycleEvent)] = []
+            func remember(_ item: TrackedItem) {
+                if touched.insert(item.id).inserted { before[item.id] = ItemSnapshot(item) }
+            }
+            func event(_ id: UUID, _ kind: LifecycleEventKind, _ detail: String? = nil,
+                       storage: StorageState? = nil, related: UUID? = nil, quantity: Sourced<ValueRange>? = nil,
+                       usage: Sourced<Double>? = nil, unit: String? = nil, duration: Double? = nil, initial: Sourced<Double>? = nil) {
+                events.append((id, LifecycleEvent(at: now, kind: kind, detail: detail, relatedItemID: related,
+                    storage: storage, quantity: quantity, usageDelta: usage, unit: unit, observedDurationDays: duration, initialQuantity: initial)))
+            }
+            for command in commands {
+                switch command {
+                case .query: continue // Read-only: no log, sequence, or Undo slot.
+                case .add(let snapshot):
+                    guard try optionalFind(snapshot.id) == nil, !touched.contains(snapshot.id), snapshot.statusRaw == "active" else { throw Failure.invalidInput }
+                    let item = snapshot.makeItem()
+                    touched.insert(item.id)
+                    context.insert(item)
+                case .update(let snapshot):
+                    let item = try active(snapshot.id)
+                    guard snapshot.statusRaw == "active", snapshot.createdAt == item.createdAt else { throw Failure.invalidState }
+                    guard try snapshot.makeItem().lifecycleRecord().revision == item.lifecycleRecord().revision else { throw Failure.undoConflict }
+                    let proposed = snapshot.makeItem()
+                    try validate(proposed)
+                    remember(item)
+                    snapshot.apply(to: item)
+                    event(item.id, .corrected)
+                case .consume(let id), .discard(let id):
+                    let item = try active(id)
+                    guard now >= item.createdAt else { throw Failure.invalidInput }
+                    remember(item)
+                    var record = try item.lifecycleRecord()
+                    if case .consume = command {
+                        item.status = .consumed
+                        if record.kind == .consumption, let start = record.consumption.periodStartedAt, now > start {
+                            let duration = now.timeIntervalSince(start) / 86_400
+                            record.consumption.completedPeriods.append(ConsumptionPeriod(durationDays: duration,
+                                initialQuantity: record.consumption.initial?.value, unit: record.consumption.unit))
+                            record.consumption.completedPeriods = Array(record.consumption.completedPeriods.suffix(30))
+                            event(id, .consumed, unit: record.consumption.unit, duration: duration, initial: record.consumption.initial)
+                        } else { event(id, .consumed) }
+                    } else { item.status = .discarded; event(id, .discarded) }
+                    item.resolvedAt = now
+                    item.isFrozen = false
+                    item.frozenAt = nil
+                    try item.setLifecycleRecord(record)
+                case .reset(let id):
+                    let item = try find(id)
+                    var record = try item.lifecycleRecord()
+                    guard record.kind == .cycle || record.kind == nil, now >= item.createdAt else { throw Failure.invalidState }
+                    remember(item)
+                    record.kind = .cycle
+                    record.recurrence.lastCompleted = Sourced(value: now, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))
+                    var calendar = Calendar(identifier: .gregorian)
+                    if let zone = record.recurrence.timeZoneID.flatMap(TimeZone.init(identifier:)) { calendar.timeZone = zone }
+                    if let days = record.recurrence.intervalDays?.value {
+                        guard let next = calendar.date(byAdding: .day, value: days, to: now) else { throw Failure.invalidInput }
+                        item.expiryDate = next // Legacy compatibility projection only.
+                    }
+                    item.status = .active; item.resolvedAt = nil
+                    item.isFrozen = false; item.frozenAt = nil
+                    try item.setLifecycleRecord(record)
+                    event(id, .cycleCompleted)
+                case .partialConsume(let id, let amount):
+                    let item = try active(id)
+                    var record = try item.lifecycleRecord()
+                    guard record.kind == .consumption || record.kind == nil, amount.isFinite, amount > 0 else { throw Failure.invalidInput }
+                    remember(item)
+                    record.kind = .consumption
+                    if let current = record.consumption.remaining {
+                        guard current.value.upper >= amount else { throw Failure.invalidInput }
+                        let observedNow = record.consumption.lastCalibration == now
+                        // Other use may have gone unrecorded. A stale observation supplies only an upper bound.
+                        let lower = observedNow ? max(0, current.value.lower - amount) : 0
+                        record.consumption.remaining = Sourced(value: ValueRange(lower: lower, upper: current.value.upper - amount),
+                            evidence: Evidence(source: .user, verification: .estimated))
+                    }
+                    record.consumption.measured = nil
+                    record.consumption.lastCalibration = now
+                    try item.setLifecycleRecord(record)
+                    event(id, .partiallyConsumed, quantity: Sourced(value: ValueRange(lower: amount, upper: amount),
+                        evidence: Evidence(source: .user, verification: .verified, userConfirmed: true)), unit: record.consumption.unit)
+                case .adjustQuantity(let id, let quantity), .calibrate(let id, let quantity):
+                    let item = try active(id)
+                    var record = try item.lifecycleRecord()
+                    guard record.kind == .consumption || record.kind == nil, quantity.value.isValid else { throw Failure.invalidInput }
+                    remember(item)
+                    record.kind = .consumption
+                    if !record.product.safetySensitive, let rate = ConsumptionLearning.calibratedRate(previous: record.consumption.remaining,
+                        previousDate: record.consumption.lastCalibration, current: quantity, now: now) {
+                        record.consumption.ratePerDay = rate
+                    }
+                    record.consumption.remaining = quantity
+                    record.consumption.measured = quantity.evidence.permitsVerified && quantity.value.lower == quantity.value.upper ?
+                        Sourced(value: quantity.value.lower, evidence: quantity.evidence) : nil
+                    record.consumption.lastCalibration = now
+                    record.consumption.calibrations.append(Calibration(at: now, quantity: quantity))
+                    record.consumption.calibrations = Array(record.consumption.calibrations.suffix(20))
+                    try item.setLifecycleRecord(record)
+                    let eventKind: LifecycleEventKind
+                    if case .adjustQuantity = command { eventKind = .quantityAdjusted } else { eventKind = .calibrated }
+                    event(id, eventKind, quantity: quantity, unit: record.consumption.unit)
+                case .replenish(let id, let initial):
+                    let item = try find(id)
+                    var record = try item.lifecycleRecord()
+                    guard record.kind == .consumption || record.kind == nil else { throw Failure.invalidState }
+                    remember(item)
+                    record.kind = .consumption
+                    record.consumption.initial = initial ?? record.consumption.initial
+                    record.consumption.remaining = record.consumption.initial.map {
+                        Sourced(value: ValueRange(lower: $0.value, upper: $0.value), evidence: $0.evidence)
+                    }
+                    record.consumption.measured = nil
+                    record.consumption.lastCalibration = now
+                    record.consumption.periodStartedAt = now
+                    let normalized = ConsumptionLearning.comparableDurations(data: record.consumption)
+                    if !record.product.safetySensitive {
+                        record.consumption.ratePerDay = ConsumptionLearning.rate(initial: record.consumption.initial?.value, periods: normalized) ?? record.consumption.ratePerDay
+                    }
+                    item.status = .active; item.resolvedAt = nil
+                    try item.setLifecycleRecord(record)
+                    event(id, .replenished, quantity: record.consumption.remaining, unit: record.consumption.unit)
+                case .accumulateUsage(let id, let delta):
+                    let item = try active(id)
+                    var record = try item.lifecycleRecord()
+                    guard record.kind == .usage || record.kind == nil, delta.isFinite, delta > 0 else { throw Failure.invalidInput }
+                    remember(item)
+                    record.kind = .usage
+                    let totalIsVerified = record.usage.baselineKnown && record.usage.accumulated?.evidence.permitsVerified == true
+                    record.usage.accumulated = Sourced(value: (record.usage.accumulated?.value ?? 0) + delta,
+                        evidence: Evidence(source: .user, verification: totalIsVerified ? .verified : .estimated, userConfirmed: totalIsVerified))
+                    try item.setLifecycleRecord(record)
+                    event(id, .usageAdded, usage: Sourced(value: delta, evidence: Evidence(source: .user,
+                        verification: .verified, userConfirmed: true)), unit: record.usage.unit)
+                case .open(let id):
+                    let item = try active(id)
+                    var record = try item.lifecycleRecord()
+                    guard !item.isFrozen, record.storage.condition != .frozen else { throw Failure.invalidState }
+                    guard record.openedAt == nil else { throw Failure.invalidState }
+                    remember(item)
+                    record.openingState = .opened
+                    record.openedAt = Sourced(value: now, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))
+                    item.isUnopened = false
+                    // No generic opened duration becomes an actual expiry. Printed labels remain intact.
+                    try item.setLifecycleRecord(record)
+                    event(id, .opened)
+                case .storage(let id, let state):
+                    let item = try active(id)
+                    var record = try item.lifecycleRecord()
+                    remember(item)
+                    let previouslyFrozen = item.isFrozen
+                    record.storage = state
+                    item.isFrozen = state.condition == .frozen
+                    item.frozenAt = item.isFrozen ? (item.frozenAt ?? now) : nil
+                    try item.setLifecycleRecord(record)
+                    event(id, item.isFrozen ? .frozen : (previouslyFrozen ? .thawed : .storageChanged), storage: state)
+                case .freeze(let id, let frozen):
+                    let item = try active(id)
+                    var record = try item.lifecycleRecord()
+                    guard record.kind == .expiry || record.kind == .consumption || record.kind == nil else { throw Failure.invalidState }
+                    guard item.isFrozen != frozen else { continue }
+                    guard now >= item.createdAt, item.frozenAt.map({ now >= $0 }) ?? true else { throw Failure.invalidInput }
+                    remember(item)
+                    item.isFrozen = frozen; item.frozenAt = frozen ? now : nil
+                    record.storage.condition = frozen ? .frozen : .unknown
+                    record.storage.evidence = Evidence(source: .user, verification: .verified, userConfirmed: true)
+                    try item.setLifecycleRecord(record)
+                    event(id, frozen ? .frozen : .thawed, storage: record.storage)
+                case .category(let id, let category, let custom):
+                    let item = try active(id)
+                    var record = try item.lifecycleRecord()
+                    remember(item)
+                    item.category = category
+                    record.product.customCategory = category == .custom ? custom : nil
+                    record.product.categoryEvidence = Evidence(source: .user, verification: .verified, userConfirmed: true)
+                    try item.setLifecycleRecord(record)
+                    event(id, .corrected, "Category")
+                case .resetPrediction(let id):
+                    let item = try active(id)
+                    var record = try item.lifecycleRecord()
+                    remember(item)
+                    record.consumption.habitEpoch = UUID()
+                    record.consumption.completedPeriods = []
+                    record.consumption.ratePerDay = nil
+                    try item.setLifecycleRecord(record)
+                    event(id, .predictionReset)
+                case .merge(let targetID, let sourceID, let confirmed):
+                    guard confirmed else { throw Failure.confirmationRequired }
+                    guard targetID != sourceID else { throw Failure.invalidInput }
+                    let target = try active(targetID), source = try active(sourceID)
+                    var a = try target.lifecycleRecord()
+                    let b = try source.lifecycleRecord()
+                    guard a.kind == .consumption, b.kind == .consumption,
+                          a.consumption.unit != nil, a.consumption.unit == b.consumption.unit,
+                          a.dates == b.dates, a.storage == b.storage,
+                          a.product.productIdentifier == b.product.productIdentifier,
+                          let ar = a.consumption.remaining, let br = b.consumption.remaining,
+                          let ai = a.consumption.initial, let bi = b.consumption.initial else { throw Failure.invalidInput }
+                    remember(target); remember(source)
+                    a.consumption.initial = Sourced(value: ai.value + bi.value, evidence: Evidence(source: .user, verification: .estimated))
+                    a.consumption.remaining = Sourced(value: ValueRange(lower: ar.value.lower + br.value.lower, upper: ar.value.upper + br.value.upper), evidence: Evidence(source: .user, verification: .estimated))
+                    a.consumption.measured = nil; a.consumption.ratePerDay = nil
+                    a.consumption.lastCalibration = now
+                    try target.setLifecycleRecord(a)
+                    context.delete(source)
+                    event(targetID, .merged, related: sourceID)
                 }
             }
+            guard !touched.isEmpty else { return try readAll() }
+            var changes: [ItemChange] = []
+            for id in touched.sorted(by: { $0.uuidString < $1.uuidString }) {
+                let item = try optionalFind(id)
+                if let item {
+                    if let previous = before[id] {
+                        let prior = try previous.makeItem().lifecycleRecord()
+                        guard prior.updatedAt.map({ now >= $0 }) ?? true, prior.revision < Int.max else { throw Failure.invalidInput }
+                        var record = try item.lifecycleRecord()
+                        record.revision = prior.revision + 1
+                        record.updatedAt = now
+                        try item.setLifecycleRecord(record)
+                    }
+                    try validate(item); try deduplicateImage(item)
+                }
+                var original = before[id]
+                if let bytes = original?.photoData {
+                    let key = ItemImageAsset.key(for: bytes)
+                    if try context.fetchCount(FetchDescriptor<ItemImageAsset>(predicate: #Predicate { $0.id == key })) == 0 {
+                        context.insert(ItemImageAsset(bytes: bytes))
+                    }
+                    original?.photoData = nil; original?.imageAssetID = key
+                }
+                changes.append(ItemChange(id: id, before: original, after: item.map(ItemSnapshot.init)))
+            }
+            let batch = OperationBatch(changes: changes)
+            let log = OperationLog(kind: "BatchV2", itemID: nil, timestamp: now, before: nil,
+                after: try JSONEncoder().encode(batch), sequence: try nextSequence())
+            log.requestID = requestID
+            context.insert(log)
+            for (id, value) in events {
+                let start = changes.first(where: { $0.id == id }).flatMap { $0.before ?? $0.after }?.createdAt
+                guard start.map({ now >= $0 }) ?? true else { throw Failure.invalidInput }
+                context.insert(try LifecycleHistoryEvent(itemID: id, operationID: log.id, event: value))
+            }
+            let result = try readAll()
+            try context.save()
+            return result
+        } catch { context.rollback(); throw error }
+    }
+
+    @discardableResult
+    func undo() throws -> Bool {
+        refresh()
+        do {
+            var descriptor = FetchDescriptor<OperationLog>(predicate: #Predicate { !$0.undone && $0.kind != "Query" },
+                sortBy: [SortDescriptor(\.sequence, order: .reverse)])
+            descriptor.fetchLimit = 1
+            guard let log = try context.fetch(descriptor).first else { return false }
+            let changes: [ItemChange]
+            if log.kind == "BatchV2", let data = log.after {
+                let batch = try JSONDecoder().decode(OperationBatch.self, from: data)
+                guard batch.version == 2 else { throw Failure.invalidInput }
+                changes = batch.changes
+            } else if let id = log.itemID, let after = log.after {
+                changes = [ItemChange(id: id, before: try log.before.map { try JSONDecoder().decode(ItemSnapshot.self, from: $0) },
+                    after: try JSONDecoder().decode(ItemSnapshot.self, from: after))]
+            } else { throw Failure.invalidInput }
+            guard !changes.isEmpty, Set(changes.map(\.id)).count == changes.count,
+                  changes.allSatisfy({ change in (change.before?.id ?? change.id) == change.id && (change.after?.id ?? change.id) == change.id })
+            else { throw Failure.invalidInput }
+            // Check the ENTIRE batch before restoring anything.
+            for change in changes {
+                let current = try optionalFind(change.id).map(ItemSnapshot.init)
+                guard equivalent(current, change.after) else { throw Failure.undoConflict }
+            }
+            for change in changes {
+                if let before = change.before {
+                    if let item = try optionalFind(change.id) { before.apply(to: item) }
+                    else { context.insert(before.makeItem()) }
+                } else if let item = try optionalFind(change.id) { context.delete(item) }
+            }
+            let operationID = log.id
+            let events = try context.fetch(FetchDescriptor<LifecycleHistoryEvent>(predicate: #Predicate { $0.operationID == operationID }))
+            for event in events { event.reversed = true }
             log.undone = true
             try context.save()
             return true
-        } catch {
-            context.rollback()
-            throw error
+        } catch { context.rollback(); throw error }
+    }
+    private func equivalent(_ lhs: ItemSnapshot?, _ rhs: ItemSnapshot?) -> Bool {
+        guard var lhs, var rhs else { return lhs == rhs }
+        // Additive migration is not a user edit. Old log bytes remain readable.
+        if rhs.lifecycleData == nil, lhs.lifecycleData != nil {
+            do {
+                var old = try rhs.makeItem().lifecycleRecord()
+                if rhs.isFrozen {
+                    old.storage.condition = .frozen
+                    old.storage.evidence = Evidence(source: .legacy, verification: .needsConfirmation)
+                }
+                if try lhs.makeItem().lifecycleRecord() == old { lhs.lifecycleData = nil }
+            } catch { return false }
         }
-    }
-
-    /// Freeze and Open are Update operations, so they use the same log/Undo path.
-    func setFrozen(_ frozen: Bool, id: UUID, at now: Date = .now) throws {
-        let item = try find(id)
-        guard item.status == .active, item.lifeBarType == .expiry else { throw Failure.invalidState }
-        guard item.isFrozen != frozen else { return }
-        var snapshot = ItemSnapshot(item)
-        if frozen {
-            guard now >= item.createdAt, now < item.expiryDate else { throw Failure.invalidState }
-            snapshot.frozenAt = now
-        } else if let start = item.frozenAt {
-            guard now >= start else { throw Failure.invalidInput }
-            let duration = now.timeIntervalSince(start)
-            snapshot.createdAt = item.createdAt.addingTimeInterval(duration)
-            snapshot.expiryDate = item.expiryDate.addingTimeInterval(duration)
-            snapshot.frozenAt = nil
+        if let bytes = rhs.photoData, lhs.imageAssetID == ItemImageAsset.key(for: bytes) {
+            lhs.photoData = bytes; lhs.imageAssetID = nil; rhs.imageAssetID = nil
         }
-        snapshot.isFrozen = frozen
-        try execute(.update(snapshot), at: now)
+        return lhs == rhs
     }
-
-    func open(id: UUID, at now: Date = .now) throws {
-        let item = try find(id)
-        guard item.status == .active, item.isUnopened, !item.isFrozen,
-              let days = item.openedLifespanDays, days > 0,
-              now >= item.createdAt, now < item.expiryDate else { throw Failure.invalidState }
-        var snapshot = ItemSnapshot(item)
-        snapshot.isUnopened = false
-        snapshot.createdAt = now
-        snapshot.cycleDays = days
-        // Opening cannot extend the sealed expiry.
-        snapshot.expiryDate = min(item.expiryDate, now.addingDays(days))
-        try execute(.update(snapshot), at: now)
-    }
+    func setFrozen(_ frozen: Bool, id: UUID, at now: Date = .now) throws { try execute(.freeze(id, frozen), at: now) }
+    func open(id: UUID, at now: Date = .now) throws { try execute(.open(id), at: now) }
 }

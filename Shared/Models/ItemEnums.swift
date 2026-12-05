@@ -5,44 +5,32 @@
 
 import Foundation
 
-/// What kind of thing is being tracked. Drives which swipe actions are offered
-/// (`.food` → Consumed / Freeze, `.gear` → Replaced).
+/// Categories are suggestions independent of lifecycle type. `gear` is retained for old records.
 enum ItemCategory: String, Codable, CaseIterable, Identifiable, Sendable {
-    case food
-    case gear
-
+    case uncategorized, food, pets, beauty, household, automotive, plants, fitness
+    case documents, electronics, personalCare, office, custom, gear
     var id: String { rawValue }
-
     var displayName: String {
         switch self {
+        case .uncategorized: "Uncategorized"
         case .food: "Food"
-        case .gear: "Gear"
+        case .pets: "Pets"
+        case .beauty: "Beauty and Skincare"
+        case .household, .gear: "Household"
+        case .automotive: "Automotive"
+        case .plants: "Plants and Gardening"
+        case .fitness: "Fitness and Sports"
+        case .documents: "Documents"
+        case .electronics: "Electronics"
+        case .personalCare: "Personal Care"
+        case .office: "Office Supplies"
+        case .custom: "Custom"
         }
     }
-
-    /// Title for the primary "done" action (swipe right / widget ✓).
-    var primaryActionTitle: String {
-        switch self {
-        case .food: "Consumed"
-        case .gear: "Replaced"
-        }
-    }
-
-    var primaryActionSymbol: String {
-        switch self {
-        case .food: "checkmark.circle.fill"
-        case .gear: "arrow.triangle.2.circlepath"
-        }
-    }
-
-    /// Lenient parser for the AI backend ("food", "Food", "household", …).
+    var primaryActionTitle: String { "Completed" }
+    var primaryActionSymbol: String { "checkmark.circle" }
     init(apiValue: String) {
-        switch apiValue.lowercased().trimmingCharacters(in: .whitespaces) {
-        case "gear", "household", "consumable", "non-food", "nonfood", "personal_care":
-            self = .gear
-        default:
-            self = .food
-        }
+        self = Self(rawValue: apiValue.trimmingCharacters(in: .whitespacesAndNewlines)) ?? .uncategorized
     }
 }
 
@@ -53,18 +41,12 @@ enum ItemStatus: String, Codable, CaseIterable, Sendable {
     case discarded
 }
 
-/// Bucketed HP state — the theme layer (Phase 2) maps these to colors.
-///  - healthy  > 50%      → #25C7A6
-///  - warning  20%–50%    → #F59E0B
-///  - critical < 20%      → #EF4444 + breathing pulse
-///  - frozen   (any HP)   → #38BDF8
 enum LifeBarType: String, Codable, Sendable {
-    case expiry
-    case cycle
+    case expiry, consumption, usage, cycle
 }
 
 enum LifeBarStatus: String, Sendable {
-    case healthy, attention, expiringSoon, expired
+    case healthy, attention, expiringSoon, expired, unknown
 }
 
 enum HPLevel: String, Sendable {

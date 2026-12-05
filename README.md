@@ -1,64 +1,77 @@
-# LifeBar — Phase 1 baseline
+# LifeBar — Phase 1.5
 
-Local-first SwiftUI + SwiftData iPhone app (iOS 17+, Xcode 16+). No login or network service is needed for Phase 1. AI and purchase configuration are placeholders and are not invoked.
+**Everything has a LifeBar. You don’t have to remember it all.**
 
-## Structure
+Local-first, no-login lifecycle management for everyday objects. Native SwiftUI and SwiftData, iOS 17+. This branch refactors the Phase 1 baseline (`3f2357f`) before production UI work. Existing later feature branches are preserved; they need deliberate integration with these changed APIs, not a blind merge.
+
+Name is the only required item input. Expiry, consumption, usage, and recurring cycles are independent of categories. Unknown information remains unknown. Estimates carry sources and ranges. A LifeBar never certifies food or product safety, auto-discards an item, or requires daily recording.
+
+## Source map
 
 ```text
-project.yml                       XcodeGen app/test targets and LifeBar scheme
-LifeBar/App/                      App entry and existing minimal demo
-LifeBar/LifeBar.entitlements       group.com.leisir.lifebar
-Shared/Config/                    Identifiers and future feature placeholders
-Shared/Models/                    TrackedItem, enums, HP math, snapshots, OperationLog
-Shared/Services/ItemOperations.swift Six operations, Freeze/Open, durable Undo
-Shared/Persistence/               Shared container and preferences
-Shared/Catalog/                   40 presets and SF Symbol fallbacks
-Shared/Seed/                      Four sample items; safe seed/clear handling
-LifeBarTests/                     Core, date, and operation XCTest suites
-scripts/static_audit.py            Linux configuration/inventory checks
-AUDIT.md                          Findings, decisions, verification limits
+LifeBar/App/                  Existing minimal demo; name-only save and durable Undo
+LifeBar/LifeBar.entitlements   group.com.leisir.lifebar
+Shared/Models/                Stable item IDs, legacy columns, snapshots, operation log
+Shared/Lifecycle/             Grouped record, provenance, validation, pure engine, learning
+Shared/Services/              Single-writer atomic operations/batches and conflict-aware Undo
+Shared/Persistence/           App Group container, migration, image assets, lifecycle facts
+Shared/Input/                 Common proposals, validation, provider policy, recoverable drafts
+Shared/Reminders/             Pure digest/quiet-hours/snooze/deduplication planning
+Shared/Theme/                 Minimal / 8-Bit / Bloom / Paws state and presentation tokens
+Shared/Catalog/               40 reference presets; no generated purchased-product expiry
+Shared/Seed/                  Clearly marked demonstration items, safely removable
+LifeBarTests/                 107 XCTest methods; existing regressions plus new architecture tests
+scripts/                      Configuration, grammar and source-contract checks
+project.yml                   Recursive app/shared/test sources; iOS 17, Swift 5, Xcode 16
 ```
 
-## On a Mac
+Read [architecture](docs/ARCHITECTURE.md), [data model](docs/DATA_MODEL.md), [lifecycle specification](docs/LIFECYCLE.md), [provenance](docs/PROVENANCE.md), [migration](docs/MIGRATION.md), [operations](docs/OPERATIONS.md), [verification and remaining work](docs/VERIFICATION.md), and the [complete file manifest](docs/CHANGES.md).
 
-Install Xcode 16 or newer and XcodeGen, and select the full Xcode installation as the active developer directory. From this repository root:
+## Status
+
+Implemented in source: four lifecycle calculations, optional progress, evidence validation, atomic batches and Undo, quantity/usage/storage operations, local statistical estimates, deduplicated images, history events, migration adapter, draft recovery and provider orchestration. These Swift implementations have **not been compiled or runtime-tested** in this Linux environment.
+
+Architecturally prepared: shared input adapters, continuous OCR observations, storage-resource integration, four-theme presentation tokens, reminder scheduling policy, entitlement policy, and system-action request values. These interfaces are not production camera, AI, notification, widget, Siri, or subscription integrations. No fixed 15-item/5-scan limits are enforced locally. Actual future cloud quotas remain server responsibilities.
+
+Production UI, hardware capture, native OCR, barcode recognition, notification delivery, system extensions, StoreKit, attestation, real cloud providers, and a FoodKeeper dataset are not implemented on this branch. No new production screens were built.
+
+## Available Linux verification
 
 ```sh
-brew install xcodegen
+python3 -m pip install PyYAML tree-sitter==0.27.0 tree-sitter-swift==0.7.4
+python3 scripts/static_audit.py
+python3 scripts/check_phase15_contracts.py
+python3 scripts/check_swift_syntax.py
+git diff --check
+```
+
+These checks inspect source/configuration and parse grammar only. They cannot verify Swift SDK types, macro expansion, actor isolation, SQLite migration, app launch, or XCTest behavior. [Verification](docs/VERIFICATION.md) records actual results and release gates.
+
+## Required verification on macOS
+
+With Xcode 16+ and XcodeGen installed, from the repository root:
+
+```sh
+xcode-select -p
 xcodegen generate
 xcodebuild -list -project LifeBar.xcodeproj
 xcrun simctl list devices available
 ```
 
-Select an available iPhone Simulator UUID from that list, then run:
+Choose an available iPhone Simulator UUID, then run:
 
 ```sh
+SIMULATOR_ID="PASTE_AVAILABLE_IPHONE_SIMULATOR_UUID"
 mkdir -p TestResults
+xcodebuild build \
+  -project LifeBar.xcodeproj -scheme LifeBar \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+  CODE_SIGNING_ALLOWED=NO
 xcodebuild test \
-  -project LifeBar.xcodeproj \
-  -scheme LifeBar \
-  -destination 'platform=iOS Simulator,id=PASTE_IPHONE_SIMULATOR_UUID_HERE' \
-  -resultBundlePath "TestResults/Phase1-$(date +%Y%m%d-%H%M%S).xcresult" \
+  -project LifeBar.xcodeproj -scheme LifeBar \
+  -destination "platform=iOS Simulator,id=$SIMULATOR_ID" \
+  -resultBundlePath "TestResults/Phase15-$(date +%Y%m%d-%H%M%S).xcresult" \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-`test` builds the app and tests before running XCTest. To build separately, use the same invocation with `build` instead of `test`, omitting `-resultBundlePath`. For a device build, configure `DEVELOPMENT_TEAM` in `project.yml`, register `com.leisir.lifebar` and `group.com.leisir.lifebar`, and enable the App Group on the App ID. Simulator storage availability and the demo still require manual verification. Generated projects and test results are ignored by Git.
-
-## Baseline behavior
-
-- Explicit `expiry` / `cycle` types; presets default food to expiry and gear to cycle. A type may be set independently of category.
-- Percentage = clamped remaining seconds / (expiryDate − createdAt). A duration day is exactly 24 hours, including DST. Labels use calendar-day boundaries; exact deadline controls expiration. Changing time zone never changes percentage.
-- Status: healthy >50%; attention 20–50%; expiring soon >0–<20%; expired =0. Frozen is a separate state. Expiration never resolves or deletes an item and does not establish food spoilage.
-- Freeze pauses at `frozenAt`; thaw shifts both dates by elapsed freeze time. No arbitrary shelf-life bonus. Opening starts a new interval capped at the previous expiry and rejects frozen, resolved, or expired items.
-- `ItemOperations` is MainActor isolated with a dedicated non-autosaving context. Add, Update, Consume, Discard, Reset, Query save one log entry together with changes. Invalid input rolls back. Reset is restricted to cycle items.
-- Undo uses complete persisted snapshots, newest outstanding log first (monotonic sequence, independent of wall-clock changes). Query Undo changes no items. Undoing Add deletes only that explicitly added item; other Undo operations restore fields. History is retained; no redo is provided. Conflicting edits or missing targets fail visibly instead of overwriting data.
-- The demo has a one-tap Undo toolbar action. Sample bootstrap/clear is separate demo maintenance, not user operation history; clearing samples is intentionally permanent and does not delete real items.
-- App and future widget must share both the App Group ID and schema (`TrackedItem`, `OperationLog`). No widget target exists yet. Shared-store failure shows an error instead of silently creating a private database.
-
-## Linux verification
-
-```sh
-python3 scripts/static_audit.py  # requires PyYAML
-```
-
-This checks configuration and inventory only. Swift compilation, SwiftData macro expansion, simulator launch and XCTest execution have **not** been verified on Linux. Run the Mac commands above before accepting Phase 2 readiness. Future widget writes need coordinated operation ordering across processes; this baseline has only a main app writer. Snapshot history currently retains photo bytes and needs a retention policy before large-scale use.
+For a signed device/simulator launch, set `DEVELOPMENT_TEAM`, enable `com.leisir.lifebar` and `group.com.leisir.lifebar`, and verify App Group access. Open the generated project, launch the existing demo, save a name-only item, relaunch, exercise operations/Undo, and test a copy of a real Phase 1 App Group store. Never use the only copy of a user's database for migration testing. Do not merge for release until the migration fixtures, full XCTest suite and runtime checks succeed.

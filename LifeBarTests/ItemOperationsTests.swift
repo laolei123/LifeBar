@@ -8,7 +8,7 @@ final class ItemOperationsTests: XCTestCase {
 
     private func sample(_ category: ItemCategory = .food) -> ItemSnapshot {
         ItemSnapshot(TrackedItem(name: "Sample", category: category, icon: "food",
-                                 lifespanDays: 10, start: now))
+                                 lifeBarType: category == .gear ? .cycle : .expiry, lifespanDays: 10, start: now))
     }
 
     private func read(_ container: ModelContainer) throws -> [ItemSnapshot] {
@@ -24,9 +24,11 @@ final class ItemOperationsTests: XCTestCase {
         edited.name = "Edited"
         edited.photoData = Data([1, 2, 3])
         try service.execute(.update(edited), at: now)
-        XCTAssertEqual(try service.execute(.query), [edited])
-        XCTAssertTrue(try service.undo()) // Query leaves the item unchanged.
-        XCTAssertEqual(try read(container), [edited])
+        let queried = try service.execute(.query)
+        XCTAssertEqual(queried.first?.name, edited.name)
+        XCTAssertNil(queried.first?.photoData)
+        XCTAssertEqual(queried.first?.imageAssetID, ItemImageAsset.key(for: Data([1, 2, 3])))
+        // Query does not occupy Undo. The next Undo reverses the update.
         XCTAssertTrue(try service.undo())
         XCTAssertEqual(try read(container), [original])
         XCTAssertTrue(try service.undo())
@@ -61,7 +63,7 @@ final class ItemOperationsTests: XCTestCase {
         let resetDate = now.addingDays(20)
         try service.execute(.reset(original.id), at: resetDate)
         let reset = try XCTUnwrap(read(container).first)
-        XCTAssertEqual(reset.createdAt, resetDate)
+        XCTAssertEqual(reset.createdAt, original.createdAt)
         XCTAssertEqual(reset.expiryDate, resetDate.addingDays(10))
         XCTAssertEqual(reset.statusRaw, "active")
         XCTAssertNil(reset.resolvedAt)
@@ -89,7 +91,7 @@ final class ItemOperationsTests: XCTestCase {
         XCTAssertEqual(try ModelContext(container).fetchCount(FetchDescriptor<OperationLog>()), 1)
     }
 
-    func testFreezeThawPreservesPercentageAndUndo() throws {
+    func testFreezeThawPreservesOriginalDateAndUndo() throws {
         let container = SharedModelContainer.inMemory()
         let service = ItemOperations(container: container)
         let original = sample()
@@ -98,11 +100,11 @@ final class ItemOperationsTests: XCTestCase {
         try service.setFrozen(true, id: original.id, at: freezeDate)
         try service.setFrozen(true, id: original.id, at: now.addingDays(6)) // idempotent
         let frozen = try XCTUnwrap(read(container).first)
-        XCTAssertEqual(frozen.makeItem().hpPercentage(at: now.addingDays(100)), 0.5, accuracy: 0.0001)
+        XCTAssertNil(frozen.makeItem().hpPercentage(at: now.addingDays(100)))
         try service.setFrozen(false, id: original.id, at: now.addingDays(45))
         let thawed = try XCTUnwrap(read(container).first)
-        XCTAssertEqual(thawed.expiryDate, original.expiryDate.addingDays(40))
-        XCTAssertEqual(thawed.makeItem().hpPercentage(at: now.addingDays(45)), 0.5, accuracy: 0.0001)
+        XCTAssertEqual(thawed.expiryDate, original.expiryDate)
+        XCTAssertNil(thawed.makeItem().hpPercentage(at: now.addingDays(45)))
         XCTAssertTrue(try service.undo())
         XCTAssertEqual(try read(container), [frozen])
         XCTAssertTrue(try service.undo())
@@ -120,23 +122,25 @@ final class ItemOperationsTests: XCTestCase {
         let opened = try XCTUnwrap(read(container).first)
         XCTAssertFalse(opened.isUnopened)
         XCTAssertEqual(opened.expiryDate, original.expiryDate)
-        XCTAssertEqual(opened.makeItem().hpPercentage(at: now.addingDays(9)), 1)
+        XCTAssertEqual(opened.createdAt, original.createdAt)
+        XCTAssertNotNil(try opened.makeItem().lifecycleRecord().openedAt)
         XCTAssertThrowsError(try service.open(id: original.id))
         XCTAssertTrue(try service.undo())
         XCTAssertEqual(try read(container), [original])
         try service.open(id: original.id, at: now.addingDays(1))
-        XCTAssertEqual(try read(container).first?.expiryDate, now.addingDays(6))
+        XCTAssertEqual(try read(container).first?.expiryDate, original.expiryDate)
     }
 
-    func testRejectOpeningFrozenOrExpiredItems() throws {
+    func testStorageTransitionsRejectInvalidOrderingAndOpeningFrozenItems() throws {
         let container = SharedModelContainer.inMemory()
         let service = ItemOperations(container: container)
         var original = sample()
         original.isUnopened = true
         original.openedLifespanDays = 5
         try service.execute(.add(original))
-        XCTAssertThrowsError(try service.setFrozen(true, id: original.id, at: now.addingDays(11)))
-        XCTAssertThrowsError(try service.open(id: original.id, at: now.addingDays(11)))
+        // Recording actual opening/freezing remains possible after a legacy date; it cannot claim safety.
+        try service.open(id: original.id, at: now.addingDays(11))
+        XCTAssertTrue(try service.undo())
         try service.setFrozen(true, id: original.id, at: now.addingDays(1))
         XCTAssertThrowsError(try service.open(id: original.id, at: now.addingDays(2)))
         XCTAssertThrowsError(try service.setFrozen(false, id: original.id, at: now))

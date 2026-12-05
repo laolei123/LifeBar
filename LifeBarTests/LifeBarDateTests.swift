@@ -34,10 +34,10 @@ final class LifeBarDateTests: XCTestCase {
     func testSameDayExpiryAndZeroDurationAreSafe() {
         let item = TrackedItem(name: "Item", category: .food, icon: "food", createdAt: now,
                                expiryDate: now.addingTimeInterval(60), cycleDays: 0)
-        XCTAssertEqual(item.remainingLabel(at: item.expiryDate), "Expired")
+        XCTAssertEqual(item.remainingLabel(at: item.expiryDate), "Recorded date reached")
         XCTAssertEqual(item.hpPercentage(at: now.addingTimeInterval(30)), 0.5)
         item.expiryDate = now
         XCTAssertEqual(item.hpPercentage(at: now), 0)
-        XCTAssertTrue(item.hpPercentage(at: now).isFinite)
+        XCTAssertTrue(item.hpPercentage(at: now)?.isFinite ?? false)
     }
 }

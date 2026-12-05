@@ -17,6 +17,8 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
     var isUnopened: Bool
     var openedLifespanDays: Int?
     var photoData: Data?
+    var lifecycleData: Data?
+    var imageAssetID: String?
     var resolvedAt: Date?
     var isSample: Bool
 
@@ -36,6 +38,8 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
         isUnopened = item.isUnopened
         openedLifespanDays = item.openedLifespanDays
         photoData = item.photoData
+        lifecycleData = item.lifecycleData
+        imageAssetID = item.imageAssetID
         resolvedAt = item.resolvedAt
         isSample = item.isSample
     }
@@ -56,6 +60,8 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
         item.isUnopened = isUnopened
         item.openedLifespanDays = openedLifespanDays
         item.photoData = photoData
+        item.lifecycleData = lifecycleData
+        item.imageAssetID = imageAssetID
         item.resolvedAt = resolvedAt
         item.isSample = isSample
     }
@@ -78,6 +84,7 @@ final class OperationLog {
     var after: Data?
     var undone: Bool
     var sequence: Int
+    var requestID: UUID?
 
     init(kind: String, itemID: UUID?, timestamp: Date, before: Data?, after: Data?, sequence: Int) {
         self.id = UUID()
@@ -89,4 +96,14 @@ final class OperationLog {
         self.undone = false
         self.sequence = sequence
     }
+}
+
+struct ItemChange: Codable, Equatable, Sendable {
+    var id: UUID
+    var before: ItemSnapshot?
+    var after: ItemSnapshot?
+}
+struct OperationBatch: Codable, Equatable, Sendable {
+    var version: Int = 2
+    var changes: [ItemChange]
 }

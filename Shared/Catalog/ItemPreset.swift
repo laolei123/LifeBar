@@ -11,31 +11,32 @@ struct ItemPreset: Identifiable, Hashable, Sendable {
     let name: String
     let category: ItemCategory
     let icon: String
-    /// Lifespan in days. For presets that start unopened this is the
-    /// *unopened* shelf life; the countdown switches to `openedLifespanDays`
-    /// when the user taps "Open".
+    /// Unverified historical catalog hints only. Never applied as purchased-product dates.
     let cycleDays: Int
     let openedLifespanDays: Int?
     let estimatedPrice: Double
 
     var startsUnopened: Bool { openedLifespanDays != nil }
 
-    /// Short label for the preset grid: "5d", "90d", "Sealed · 5d open".
+    /// Reference labeling only; these hints have not been checked against an official storage dataset.
     var lifespanLabel: String {
-        if let opened = openedLifespanDays { return "\(opened)d once open" }
-        return "\(cycleDays)d"
+        if ["contact_lenses", "contacts", "sunscreen", "smoke_battery"].contains(id) { return "Check product instructions" }
+        if let opened = openedLifespanDays { return "Reference only: \(opened)d once open" }
+        return "Reference only: \(cycleDays)d"
     }
 
+    /// Catalog durations are unverified reference hints, never actual product dates.
     func makeItem(now: Date = .now) -> TrackedItem {
-        TrackedItem(
-            name: name,
-            category: category,
-            icon: icon,
-            lifespanDays: cycleDays,
-            estimatedPrice: estimatedPrice,
-            isUnopened: startsUnopened,
-            openedLifespanDays: openedLifespanDays,
-            start: now
-        )
+        let item = TrackedItem(name: name, category: category == .gear ? .household : category,
+                               icon: icon, createdAt: now,
+                               isUnopened: startsUnopened)
+        if ["contact_lenses", "contacts", "sunscreen", "smoke_battery"].contains(id) {
+            do {
+                var record = try item.lifecycleRecord()
+                record.product.safetySensitive = true
+                try item.setLifecycleRecord(record)
+            } catch { preconditionFailure("Empty preset lifecycle encoding failed: \(error)") }
+        }
+        return item
     }
 }

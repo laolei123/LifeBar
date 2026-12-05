@@ -71,8 +71,9 @@ enum PresetCatalog {
     static func presets(for category: ItemCategory?) -> [ItemPreset] {
         switch category {
         case .food: food
-        case .gear: gear
-        case nil:   all
+        case .gear, .household: gear
+        case nil: all
+        default: all.filter { $0.category == category }
         }
     }
 

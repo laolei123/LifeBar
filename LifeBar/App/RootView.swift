@@ -22,8 +22,7 @@ struct RootView: View {
             }
             .alert("Could not load sample data", isPresented: Binding(
                 get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } }
-            message: { Text(errorMessage ?? "Please try again.") }
+            )) { Button("OK") { errorMessage = nil } } message: { Text(errorMessage ?? "Please try again.") }
     }
 }
 
@@ -39,16 +38,14 @@ struct SampleFridgeBanner: View {
     var body: some View {
         if isExploring {
             HStack(spacing: 12) {
-                Image(systemName: "refrigerator.fill")
+                Image(systemName: "square.stack.3d.up")
                     .foregroundStyle(.secondary)
-                Text("Exploring Sample Fridge")
+                Text("Exploring sample items")
                     .font(.subheadline.weight(.semibold))
                 Spacer()
                 Button("Clear & Start") {
-                    withAnimation(.snappy) {
-                        do { try SampleFridgeSeeder.clearSamples(in: modelContext) }
-                        catch { errorMessage = error.localizedDescription }
-                    }
+                    do { try SampleFridgeSeeder.clearSamples(in: modelContext) }
+                    catch { errorMessage = error.localizedDescription }
                 }
                 .font(.subheadline.weight(.semibold))
                 .buttonStyle(.borderedProminent)
@@ -57,11 +54,9 @@ struct SampleFridgeBanner: View {
             }
             .padding(12)
             .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .transition(.move(edge: .top).combined(with: .opacity))
             .alert("Could not clear samples", isPresented: Binding(
                 get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } }
-            message: { Text(errorMessage ?? "Please try again.") }
+            )) { Button("OK") { errorMessage = nil } } message: { Text(errorMessage ?? "Please try again.") }
         }
     }
 }
@@ -72,8 +67,12 @@ struct SampleFridgeBanner: View {
 private struct Phase1DebugDashboard: View {
     @Environment(\.modelContext) private var modelContext
     @State private var errorMessage: String?
+    @State private var itemName = ""
     @Query(filter: TrackedItem.activePredicate) private var activeItems: [TrackedItem]
 
+    private func assessment(for item: TrackedItem, at date: Date) -> LifecycleAssessment? {
+        do { return try item.assessment(at: date) } catch { return nil }
+    }
     var body: some View {
         NavigationStack {
             List {
@@ -81,20 +80,35 @@ private struct Phase1DebugDashboard: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets())
 
-                Section("Active (most urgent first)") {
+                Section("Quick entry") {
+                    TextField("Item name — everything else can wait", text: $itemName)
+                    Button("Save item") {
+                        do {
+                            try ItemOperations(container: modelContext.container).execute(.add(ItemSnapshot(TrackedItem(name: itemName))))
+                            itemName = ""
+                        } catch { errorMessage = error.localizedDescription }
+                    }.disabled(itemName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                Section("Your items") {
                     TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                    ForEach(activeItems.sortedByUrgency(at: timeline.date)) { item in
+                    ForEach(activeItems.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }) { item in
                         HStack(spacing: 12) {
                             Image(systemName: IconCatalog.symbolName(for: item.icon, category: item.category))
                                 .frame(width: 28)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(item.name).font(.body.weight(.medium))
-                                Text("\(item.category.displayName) · \(item.remainingLabel(at: timeline.date)) · \(item.lifeBarStatus(at: timeline.date).rawValue)")
+                                Text("\(item.category.displayName) · \(item.remainingLabel(at: timeline.date))")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text(item.hpPercentage(at: timeline.date), format: .percent.precision(.fractionLength(0)))
-                                .font(.callout.monospacedDigit())
+                            // Numeric percentages are not required. Unknown values remain neutral.
+                            if let assessment = assessment(for: item, at: timeline.date), let progress = assessment.progress,
+                               progress.lower == progress.upper {
+                                ProgressView(value: progress.lower)
+                                    .opacity(assessment.verification == .verified ? 1 : 0.55)
+                                    .frame(width: 48)
+                                    .accessibilityLabel(assessment.message)
+                            }
                         }
                     }
                     }
@@ -121,10 +135,9 @@ private struct Phase1DebugDashboard: View {
                     catch { errorMessage = error.localizedDescription }
                 }
             }
-            .alert("Could not undo", isPresented: Binding(
+            .alert("Could not complete the action", isPresented: Binding(
                 get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
-            )) { Button("OK") { errorMessage = nil } }
-            message: { Text(errorMessage ?? "Please try again.") }
+            )) { Button("OK") { errorMessage = nil } } message: { Text(errorMessage ?? "Please try again.") }
         }
     }
 }

@@ -2,10 +2,7 @@
 //  Config.swift
 //  LifeBar — Shared (App + Widget targets)
 //
-//  Central place for every swappable identifier / secret.
-//  ⚠️ Anything in this file ships inside the app binary. The X-App-Secret is a
-//  speed bump against casual abuse, not real security — keep rate limiting on
-//  the Cloudflare Worker side too.
+//  Public identifiers only. Cloud authentication/attestation and quotas are server responsibilities.
 //
 
 import Foundation
@@ -18,18 +15,11 @@ enum Config {
 
     // MARK: AI Backend (Cloudflare Worker)
     static let aiWorkerURL = URL(string: "https://lifebar-ai.YOUR-SUBDOMAIN.workers.dev/")
-    static let aiAppSecret = "REPLACE_WITH_X_APP_SECRET"
     static let aiRequestTimeout: TimeInterval = 30
 
     // MARK: RevenueCat
     static let revenueCatAPIKey = "appl_REPLACE_WITH_REVENUECAT_PUBLIC_KEY"
     static let proEntitlementID = "pro"
-
-    // MARK: Free tier limits
-    enum FreeTier {
-        static let maxActiveItems = 15
-        static let maxAIScansPerMonth = 5
-    }
 
     // MARK: Image compression (used by AI Scan in Phase 3)
     enum ImageCompression {

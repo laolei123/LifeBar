@@ -57,12 +57,22 @@ enum SampleFridgeSeeder {
                 name: s.name,
                 category: s.category,
                 icon: s.icon,
+                lifeBarType: s.category == .gear ? .cycle : .expiry,
                 createdAt: created,
                 expiryDate: expiry,
                 cycleDays: s.cycleDays,
                 estimatedPrice: s.price,
                 isSample: true
             )
+            var record = LifecycleRecord(kind: s.category == .gear ? .cycle : .expiry)
+            let evidence = Evidence(source: .user, verification: .estimated, reference: "Demonstration data only")
+            if record.kind == .cycle {
+                record.recurrence.intervalDays = Sourced(value: s.cycleDays, evidence: evidence)
+                record.recurrence.lastCompleted = Sourced(value: created, evidence: evidence)
+            } else {
+                record.estimatedDateRange = Sourced(value: DateRange(earliest: expiry, latest: expiry.addingDays(2)), evidence: evidence)
+            }
+            try item.setLifecycleRecord(record)
             context.insert(item)
         }
         do { try context.save() } catch { context.rollback(); throw error }

@@ -1,5 +1,5 @@
 # XcodeGen spec — run `xcodegen generate` in this folder to create LifeBar.xcodeproj.
-# The widget extension target is added in Phase 5; RevenueCat SPM in Phase 4.
+# Phase 1.5: one main-app writer. Shared sources include lifecycle, input and reminder policy seams.
 name: LifeBar
 options:
   bundleIdPrefix: com.leisir
@@ -38,7 +38,7 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_NSCameraUsageDescription: "LifeBar uses the camera to scan receipts and snap leftovers so you don't have to type."
+        INFOPLIST_KEY_NSCameraUsageDescription: "LifeBar reads item labels when you choose to scan."
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
         ENABLE_PREVIEWS: YES
 

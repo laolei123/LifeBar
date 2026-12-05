@@ -2,9 +2,8 @@
 //  SharedModelContainer.swift
 //  LifeBar — Shared (App + Widget targets)
 //
-//  One SwiftData store inside the App Group container, opened by both the main
-//  app and the widget extension (each process gets its own ModelContainer
-//  instance pointing at the same SQLite file).
+//  Main-app-owned SwiftData store in the App Group. Future extensions must
+//  use snapshots/pending actions until cross-process coordination is verified.
 //
 
 import Foundation
@@ -14,10 +13,10 @@ import OSLog
 @MainActor
 enum SharedModelContainer {
 
-    static let schema = Schema([TrackedItem.self, OperationLog.self])
+    static let schema = Schema([TrackedItem.self, OperationLog.self, ItemImageAsset.self, LifecycleHistoryEvent.self])
     static let storeName = "LifeBar"
 
-    /// Use this everywhere (App, Widget TimelineProvider, AppIntents).
+    /// Main app only. No cross-process writes are enabled in Phase 1.5.
     static let shared: Result<ModelContainer, Error> = Result { try makePersistent() }
 
     private static let log = Logger(subsystem: "com.leisir.lifebar", category: "Persistence")
@@ -31,10 +30,13 @@ enum SharedModelContainer {
             storeName,
             schema: schema,
             isStoredInMemoryOnly: false,
-            groupContainer: .identifier(Config.appGroupID)
+            groupContainer: .identifier(Config.appGroupID),
+            cloudKitDatabase: .none
         )
         do {
-            return try ModelContainer(for: schema, configurations: groupConfig)
+            let container = try ModelContainer(for: schema, configurations: groupConfig)
+            try Phase15Migration.migrate(container: container)
+            return container
         } catch {
             // Never silently create a second private database: app and widget
             // must either use the same App Group store or report failure.
@@ -46,7 +48,7 @@ enum SharedModelContainer {
     /// In-memory container for SwiftUI previews and unit tests.
     @MainActor
     static func inMemory(seedSamples: Bool = false) -> ModelContainer {
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
+        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         do {
             let container = try ModelContainer(for: schema, configurations: config)
             if seedSamples {
