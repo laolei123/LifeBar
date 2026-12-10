@@ -1,11 +1,11 @@
 # Current task
 
-Voice-first household intent engine, assigned by the owner on 2026-12-10. This explicit assignment supersedes the previous implementation pause.
+Voice First V2 semantic architecture correction, assigned 2026-12-10. Preserve the project, deterministic executor, transactions, history/Undo, models, tests and disabled Feature Flag. Stop expanding offline grammar/keyword/sentence rules. Add server-only Gemini/OpenAI Structured Outputs through a common provider interface, relevant bounded context and validated plans. Diagnose semantics vs identity matching vs execution faults. Existing 550 inputs are now known development/regression data, including the exposed former heldout.
 
-Extend the existing LifeBar project with a shared natural-language planning and deterministic execution boundary. Preserve lifecycle features, data/history/Undo. Support mixed commands, contextual edits, optional quantities/specifications and safe low-risk execution. Test development first, then regression, then independently run heldout without tuning against it. Do not hardcode corpus utterances or include test corpora in prompts. Report measured recognition/state/safety/latency metrics and every failure.
+Prepare real API single-provider/fallback/local/multiturn/fault/cost/latency testing; no simulated response contributes to AI accuracy. Audit annotations without changing product logic to chase scores. Prepare a new independent acceptance process after freezing model/prompt/logic. If credentials/budget/real-device environment are unavailable, explicitly report blocked measurements. Do not invent model winners, API costs or acceptance results.
 
-No external provider credentials, deployment, push, branch merging or unrelated features are authorized. Commit this assigned work separately; update DEV_REPORT and PROJECT_STATUS, leave REVIEW_REPORT for independent acceptance, and stop for review.
+Credentials must remain in secure server secrets; no provider key in the client/repository. No push, branch merge, deployment or next task is authorized. Update DEV_REPORT/PROJECT_STATUS, preserve independent REVIEW_REPORT, commit the scoped candidate, and keep the new entry disabled until all release gates pass.
 
-## Current outcome
+## Current evidence
 
-Candidate implemented and measured; acceptance REJECTED. Frozen heldout final state/response: 30/110, severe safety flags: 8. New path disabled; no release or push. After recording this local candidate and reports, stop for independent review. Do not tune against known heldout failures while calling them blind acceptance; a future iteration requires fresh independent data.
+Real API evaluation/model selection remains BLOCKED: no secure server provider keys, candidate IDs, approved budget or verified pricing. No new independent acceptance set/result is claimed. Keep entry disabled; source/mocked transport tests do not authorize release. Await secure configuration/required reviewer data before dependent live work; no next task, push or deployment.

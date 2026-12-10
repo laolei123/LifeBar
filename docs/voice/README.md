@@ -1,3 +1,5 @@
+> V1 historical candidate. The current V2 LLM route, unchanged-offline-grammar policy and actual blockers are documented in [V2](v2/README.md). Original heldout is exposed known data, not independent V2 acceptance.
+
 # Household voice engine — development candidate
 
 **Acceptance rejected. This is a gated implementation candidate, not a completed voice-first assistant or a release-ready feature.** See [test report](VOICE_TEST_REPORT.md), [complete failures](FAILURES.md) and machine-readable results. `Config.householdVoiceEnabled` remains false. The existing QuickCommandSheet/manual/lifecycle paths remain available. Do not enable or ship this branch based on source/grammar checks.

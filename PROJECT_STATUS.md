@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-10 UTC. **Voice engine candidate failed acceptance; new entry disabled; awaiting independent review.**
+Updated: 2026-12-10 UTC. **Voice First V2 source integrated; live API/model selection blocked; entry disabled.**
 
 ## Phase status
 
@@ -9,7 +9,8 @@ Updated: 2026-12-10 UTC. **Voice engine candidate failed acceptance; new entry d
 | Phase 0A | Completed, subject to independent document review | Seven audit/planning documents under docs/refactor; original audit was remote-snapshot-only |
 | Phase 0B | Completed; prior remote synchronization verified | Fresh clone and baseline preparation in commit bb2d00ccbd243ae34488e5fc7b71dc2cec1544d0; reconciliation report below |
 | Phase 0B.1 | Synchronization completed on 2026-12-07; acceptance pending | Remote/local hash equality verified at 3217d6a817182264759d09846f69fc538b81b428; no new push in the voice task |
-| Voice engine task (owner assignment 2026-12-10) | Candidate implemented; acceptance REJECTED | Frozen heldout final-state result 30/110 with 8 severe safety flags; new path disabled; see docs/voice/VOICE_TEST_REPORT.md |
+| Voice V1 (2026-12-10) | Acceptance REJECTED; preserved as historical evidence | Exposed old heldout is known data, not independent V2 acceptance |
+| Voice First V2 (current assignment) | LLM source integration prepared; real API acceptance BLOCKED | 0 actual semantic calls: server keys, candidate setup, budget/prices missing. 108 offline Worker tests + 20 reducer tests pass, not AI accuracy. See docs/voice/v2/LIVE_API_REPORT.md |
 | Phase 0C | Pending Mac compilation, testing and disk-migration verification | Not started or authorized by synchronization |
 | Phase 1 roadmap | Not accepted as complete | Owner authorized targeted voice implementation on 2026-12-10; this does not establish completion of earlier Mac/migration gates or any roadmap phase |
 
@@ -35,6 +36,8 @@ Updated: 2026-12-10 UTC. **Voice engine candidate failed acceptance; new entry d
 - Original-machine unpushed work is outside this checkout's evidence boundary. Fresh cloning does not reconcile it.
 - Independent document review and explicit owner acceptance remain pending. Final numeric tier policy and future web hosting/sync selection are planning decisions; no external service integration is authorized now.
 
-Next action: independent review of the rejected voice candidate and a revised assignment/fresh blind acceptance data. Do not enable the new entry or release the additive schema until corpus safety and Mac/device/disk-migration gates pass. No automatic next task is authorized.
+Next action: configure secure server keys and an approved benchmark budget/rates, discover candidate models, perform real single/dual/multi-turn comparison, adjudicate gold and then obtain fresh independent acceptance data after freeze. These measurements remain blocked; no model is selected. Do not enable the new entry or release the additive schema until corpus safety and Mac/device/disk-migration gates pass. No automatic next task is authorized.
 
 Current voice evidence: [report](docs/voice/VOICE_TEST_REPORT.md), [all failures](docs/voice/FAILURES.md), [integration and assumptions](docs/voice/README.md). Existing expiration tracking and automatically updating expiration/replacement LifeBars remain mandatory, per PRODUCT_SCOPE.md.
+
+Current V2 evidence: [actual API/model/cost blockers](docs/voice/v2/LIVE_API_REPORT.md), [annotation audit](docs/voice/v2/ANNOTATION_AUDIT.md), [independent acceptance requirements](docs/voice/v2/INDEPENDENT_ACCEPTANCE_SPEC.md). Provider/model defaults from legacy branches are not measured V2 winners. Old model/data/history/Undo and Feature Flag remain preserved; no release or push.

@@ -26,14 +26,17 @@ targets:
       - path: LifeBar
       - path: Shared
         excludes:
-          - Voice/HouseholdVoice.js
+          - Voice/*.js
       - path: Shared/Voice/HouseholdVoice.js
+        buildPhase: resources
+      - path: Shared/Voice/VoicePlanV2.js
         buildPhase: resources
     entitlements:
       path: LifeBar/LifeBar.entitlements
       properties:
         com.apple.security.application-groups:
           - group.com.leisir.lifebar
+        com.apple.developer.devicecheck.appattest-environment: "$(APP_ATTEST_ENVIRONMENT)"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.leisir.lifebar
@@ -47,6 +50,11 @@ targets:
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "LifeBar transcribes your spoken item changes for review before saving."
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.lifestyle
         ENABLE_PREVIEWS: YES
+      configs:
+        Debug:
+          APP_ATTEST_ENVIRONMENT: development
+        Release:
+          APP_ATTEST_ENVIRONMENT: production
 
   LifeBarTests:
     type: bundle.unit-test

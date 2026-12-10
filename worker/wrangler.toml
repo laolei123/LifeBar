@@ -1,0 +1,32 @@
+name = "lifebar-worker"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+PRIMARY_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODEL = "gpt-4o-mini"
+PROVIDER_TIMEOUT_MS = "5000"
+AI_DEADLINE_MS = "12000"
+APPLE_VERIFIER_URL = ""
+
+[[kv_namespaces]]
+binding = "QUOTA_KV"
+id = "REPLACE_WITH_QUOTA_KV_NAMESPACE_ID"
+
+[[durable_objects.bindings]]
+name = "QUOTA_COORDINATOR"
+class_name = "QuotaCoordinator"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QuotaCoordinator"]
+
+# V2 model IDs/provider order must be set only after live evaluation.
+[[durable_objects.bindings]]
+name = "VOICE_PLANS"
+class_name = "VoicePlanCoordinator"
+
+[[migrations]]
+tag = "v2-voice-plans"
+new_sqlite_classes = ["VoicePlanCoordinator"]

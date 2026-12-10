@@ -21,11 +21,13 @@ final class HouseholdVoiceRuntime {
               let url = Bundle.main.url(forResource: "HouseholdVoice", withExtension: "js") else { throw Failure.unavailable }
         self.context = context
         context.evaluateScript(try String(contentsOf: url, encoding: .utf8))
+        guard context.exception == nil, let v2 = Bundle.main.url(forResource: "VoicePlanV2", withExtension: "js") else { throw Failure.unavailable }
+        context.evaluateScript(try String(contentsOf: v2, encoding: .utf8))
         guard context.exception == nil else { throw Failure.unavailable }
     }
-    func call(_ method: String, arguments: [Any]) throws -> [String: Any] {
+    func call(_ method: String, arguments: [Any], namespace: String = "HouseholdVoice") throws -> [String: Any] {
         context.exception = nil
-        guard let function = context.objectForKeyedSubscript("HouseholdVoice")?.objectForKeyedSubscript(method),
+        guard let function = context.objectForKeyedSubscript(namespace)?.objectForKeyedSubscript(method),
               let value = function.call(withArguments: arguments), context.exception == nil,
               let object = value.toDictionary() as? [String: Any], JSONSerialization.isValidJSONObject(object)
         else { throw Failure.invalidResponse(context.exception?.toString() ?? "Invalid interpreter response") }

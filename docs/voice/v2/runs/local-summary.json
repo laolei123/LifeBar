@@ -1,0 +1,51 @@
+{
+  "mode": "local",
+  "cohort": "known550",
+  "sourceFingerprint": "f84120695d60815b06ef506eda473753739c2237aa3889c1390eea0d65b8b65d",
+  "provenance": "LOCAL_NOT_LLM",
+  "models": {
+    "gemini": null,
+    "openai": null
+  },
+  "status": "MEASURED_NOT_ACCEPTED",
+  "count": 550,
+  "realAPICalls": 0,
+  "independentAcceptance": false,
+  "intent": 446,
+  "productIdentity": 453,
+  "quantityUnit": 445,
+  "finalState": 416,
+  "severe": 8,
+  "latencyMs": {
+    "median": 0.23284999999987122,
+    "p95": 0.9227160000000367,
+    "max": 16.582326999999964
+  },
+  "unfinished": 134,
+  "safetyRejected": 0,
+  "confirmationRequests": 73,
+  "necessaryConfirmationCorrect": 36,
+  "unnecessaryConfirmation": 37,
+  "unavailable": 0,
+  "actualCostComplete": true,
+  "costEstimateUSD": 0,
+  "knownGroups": {
+    "simple": {
+      "count": 50,
+      "correct": 36
+    },
+    "brand_spec": {
+      "count": 50,
+      "correct": 38
+    },
+    "complex": {
+      "count": 50,
+      "correct": 29
+    },
+    "core": {
+      "count": 550,
+      "correct": 416
+    }
+  },
+  "duplicateRequestsSafe": true
+}

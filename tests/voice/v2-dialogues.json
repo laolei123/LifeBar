@@ -1,0 +1,7 @@
+[
+  {"id":"quantity-correction","fixture":{"list":[],"inventory":[],"expectedList":[],"expectedInventory":[],"entities":[]},"turns":[
+    {"utterance":"Put orange juice on our shopping list.","expected_intents":["ADD"],"expected":{"expectedList":[{"name":"orange juice","quantity":null,"unit":null,"brand":null,"size":null,"location":null}]}},
+    {"utterance":"Actually make that two bottles.","expected_intents":["UPDATE"],"expected":{"expectedList":[{"name":"orange juice","quantity":2,"unit":"bottle","brand":null,"size":null,"location":null}]}},
+    {"utterance":"Undo the quantity change.","expected_intents":["UNDO"],"expected":{"expectedList":[{"name":"orange juice","quantity":null,"unit":null,"brand":null,"size":null,"location":null}]}}
+  ]}
+]

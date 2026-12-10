@@ -1,30 +1,29 @@
-# Latest development report
+# Latest development report — Voice First V2
 
-Task: owner-assigned voice-first household intent engine (2026-12-10). Starting commit: 3217d6a817182264759d09846f69fc538b81b428 on feat/household-shopping-assistant; initial tree clean.
+Date: 2026-12-10. Starting commit 603c899d1257e407fd53c31ab304a1574a7c4c4d, feat/household-shopping-assistant; initial working tree clean.
 
-**Outcome: implementation candidate produced; acceptance REJECTED. The requested general voice-first assistant is not complete.** No independent approval or production readiness is claimed. New entry remains disabled by Config.householdVoiceEnabled=false. Existing lifecycle/manual/legacy voice paths remain available. No push is authorized or performed by this task.
+**Outcome: source integration and test preparation completed; real semantic evaluation, model selection and release acceptance BLOCKED. Feature flag remains false.** No real Gemini/OpenAI semantic API call occurred. Missing secure server keys, compatible candidate configuration, approved budget/current prices and staging/device prerequisites prevent the requested real comparison. No simulated output is counted as AI accuracy.
 
 ## Changes
 
-Added one shared JS offline interpreter/deterministic reducer, used by portable Node tests and an iOS JavaScriptCore adapter. Extended the existing ItemOperations transaction/Undo boundary for local shopping/context state and observed inventory metadata, with optional persisted metadata and an additive workspace entity. Added a final-transcript voice sheet behind a disabled release gate, preserved legacy review/manual/LifeBar routes, and included the JS resource in the existing XcodeGen target. No separate app/project, cloud service, model credentials or branch merge was introduced. A bounded grammar is not a completed AI service.
+Preserved existing project/interfaces/models, deterministic execution, transactions, history/Undo, image/date evidence and usable legacy/manual paths. Offline interpret() is byte-identical to the starting commit: no added keywords, regex or test-sentence rules. Shared VoicePlanV2 contract now bridges real server-only Gemini responseJsonSchema and OpenAI strict json_schema providers to the existing reducer. Provider choice/model IDs are external configuration, with bounded fallback and actual usage telemetry.
 
-Created independent scenario fixtures, SQLite execution assertions, 20 portable safety/transaction tests, five unexecuted host-app XCTest methods, a hash-frozen separate heldout runner and full measurement/failure artifacts. Existing static checks now acknowledge the explicit JS resource and fifth additive entity while preserving original Phase 1 fixture/snapshot checks.
+Selectively reused Worker HTTP/auth/quota/verifier code and iOS concrete App Attest/Keychain adapters from audited phase4 7aae224; no branch merge or old iOS model/planner replacement. Added authenticated /v2/voice/plan, durable per-attempt planning receipts and concurrent retry/hash-conflict handling. Source signing configuration and a real URLSession client were connected to the gated UI. Canonical state is reread/revalidated after network await; model output never receives a ModelContext. Native shopping rows/unchanged LifeBars present actual results rather than a chatbot history.
 
-## Actual verification
+Fixed execution-boundary gaps: explicit existing-ID movement, replacement, structured read-only facts, multi-remove authorization, duplicate purchase proposals, stale record checks and estimated remainders from old stock. Such rules are deterministic business validation, not expanded language parsing.
 
-- JavaScript syntax and 20 portable unit tests passed with test-process isolation disabled; initial isolated runner failed in this environment.
-- Configuration/source invariants, additive-schema/snapshot contracts, existing MVP/lifecycle contracts and grammar parsing of 46 Swift files passed. Grammar parsing is not compilation.
-- Development: intent 315/330; strict product identity 317/330; quantity/unit outcome 318/330; strict final state/response 314/330; severe flags 0.
-- Regression: intent 84/110; strict identity 81/110; quantity/unit 78/110; final state/response 72/110; severe flags 0.
-- Heldout: intent 47/110; strict identity 48/110; quantity/unit 49/110; final state/response 30/110; severe flags 8. All three acceptance gates fail and exit 1.
-- 138 cases fail at least one measured dimension. Complete failures and initial/expected/actual states are retained; nothing was silently skipped.
-- No interpreter changes occurred after the heldout hash freeze. No corpus was supplied as a model prompt. Heldout fixture authoring used scenario specifications after freezing, not hidden utterances as implementation examples; this is not independent human review.
-- No Swift compilation, XCTest execution, iOS Simulator/device test, actual ASR accuracy, actual SwiftData disk migration or end-to-end cloud/service test ran. Xcode/XcodeGen/Swift/Simulator remain unavailable.
+## Actual evidence
 
-Detailed definitions, timing exclusions, limitations and all cases: [test report](docs/voice/VOICE_TEST_REPORT.md), [failures](docs/voice/FAILURES.md), [architecture/reproduction notes](docs/voice/README.md). Exact final command results are recorded in docs/voice/verification.json.
+- Worker TypeScript checking and 108 offline tests pass (76 preserved + 32 V2). Mock transports are labeled and excluded from semantic metrics/cost.
+- Existing 20 portable reducer tests pass. Swift grammar and existing source/config/schema/snapshot/MVP checks pass; grammar is not Swift compilation.
+- Wrangler local dry-run bundles; initial default log/config path failed, retry with /tmp paths succeeded. No actual deployment, DO migration or namespace creation occurred.
+- All original 550 cases are known development/regression now. Local-parser baseline: 416/550 strict final outcomes, 8 conservative severe flags, 134 unfinished; not a new independent benchmark or AI result.
+- Gemini/OpenAI singles, both fallback orders, actual-model multi-turn and model discovery preflight BLOCKED with zero semantic calls. API cost per operation, live p95, semantic accuracy and best model are unmeasured.
+- Annotation specifications indexed for all 110 scenarios; disputed policies/units/variants/response assertions recorded without changing gold or product behavior merely to pass. New independent-set requirements and frozen execution/seal tools exist, but no new reviewed independent set or final-model freeze is claimed.
+- No Xcode, XcodeGen, Swift compiler or Simulator. No Swift XCTest, disk migration, Apple authentication, real Cloudflare runtime or physical voice/audio test ran.
 
-## Blocking findings and stop
+## Deliverables and stop
 
-Heldout reveals compound-name/quantity, pronoun, stock-movement, plan-vs-purchase and unsupported-action errors, including unintended inventory writes. Reminders, real sharing, a reliable general AI adapter and complete contextual semantics are absent. New schema/content and common Undo adapters require Mac compilation, migration/reopen/rollback and real-device tests. The entry flag does not remove the additive schema change; this entire branch must not be shipped until that gate passes.
+[Actual API/model/cost report](docs/voice/v2/LIVE_API_REPORT.md), [model comparison](docs/voice/v2/MODEL_COMPARISON.md), [cost status](docs/voice/v2/COST_REPORT.json), [annotation/failure-layer audit](docs/voice/v2/ANNOTATION_AUDIT.md), [new acceptance requirements](docs/voice/v2/INDEPENDENT_ACCEPTANCE_SPEC.md), [integration/reproduction](docs/voice/v2/README.md), [changes/provenance](docs/voice/v2/CHANGELOG.md). Exact command results: docs/voice/v2/verification.json.
 
-Keep this candidate disabled. Do not claim task acceptance, start unrelated work, push or deploy. REVIEW_REPORT.md remains reserved for independent review. Future implementation tuning requires fresh blind acceptance data after these now-known heldout failures, plus an approved next assignment.
+Required next inputs: GEMINI_API_KEY and OPENAI_API_KEY through secure server secrets (never chat/iOS/Git), approved real-call spending bound and verified rates; discover/verify candidate model IDs afterward. Staging verifier/Worker and Mac/iPhone/new independent reviewer data remain additional gates. Generic context retrieval, actual bulk-confirm/share/reminder support and real API integration require measured review. New entry stays disabled. No push/deployment/next task is authorized. REVIEW_REPORT remains reserved for independent acceptance.

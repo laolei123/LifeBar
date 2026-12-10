@@ -1,0 +1,33 @@
+{
+  "provenance": "BLOCKED",
+  "realAPICalls": 0,
+  "selectedPrimary": null,
+  "policy": "Only complete live known-data runs meeting safety/accuracy gates; then quality, estimated cost, p95. Independent acceptance still required.",
+  "matrix": [
+    {
+      "mode": "gemini",
+      "status": "BLOCKED",
+      "accuracy": null,
+      "cost": null
+    },
+    {
+      "mode": "openai",
+      "status": "BLOCKED",
+      "accuracy": null,
+      "cost": null
+    },
+    {
+      "mode": "fallback-gemini-first",
+      "status": "BLOCKED",
+      "accuracy": null,
+      "cost": null
+    },
+    {
+      "mode": "fallback-openai-first",
+      "status": "BLOCKED",
+      "accuracy": null,
+      "cost": null
+    }
+  ],
+  "productionAccepted": false
+}

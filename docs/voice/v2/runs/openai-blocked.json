@@ -1,0 +1,14 @@
+{
+  "status": "BLOCKED",
+  "mode": "openai",
+  "cohort": "known550",
+  "realAPICalls": 0,
+  "accuracy": null,
+  "costUSD": null,
+  "blockers": [
+    "OPENAI_API_KEY absent",
+    "VOICE_OPENAI_MODEL not selected",
+    "Explicit --max-usd budget missing",
+    "Operator-verified --pricing JSON missing"
+  ]
+}

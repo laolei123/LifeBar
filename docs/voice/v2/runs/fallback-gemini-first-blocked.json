@@ -1,0 +1,16 @@
+{
+  "status": "BLOCKED",
+  "mode": "fallback-gemini-first",
+  "cohort": "known550",
+  "realAPICalls": 0,
+  "accuracy": null,
+  "costUSD": null,
+  "blockers": [
+    "GEMINI_API_KEY absent",
+    "OPENAI_API_KEY absent",
+    "VOICE_GEMINI_MODEL not selected",
+    "VOICE_OPENAI_MODEL not selected",
+    "Explicit --max-usd budget missing",
+    "Operator-verified --pricing JSON missing"
+  ]
+}

@@ -1,0 +1,1543 @@
+[
+  {
+    "scenario": "add-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add bananas; quantity unspecified.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add eggs, quantity one dozen (12 eggs).",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add two gallons of whole milk; preserve type and unit.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add bread, eggs and apples as three separate items, quantities unspecified.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add unsweetened almond milk; no inferred brand.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add two boxes of Cheerios; preserve brand and package.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add toilet paper with no invented pack size.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add three 15-ounce cans of black beans.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add a single product: mac and cheese; not two items.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "add-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Empty grocery list.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add half a pound of sliced turkey; preserve fractional amount.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: 6 eggs.",
+    "expectedIntents": [
+      "CONSUME"
+    ],
+    "expectedBehavior": "Consume 2 eggs; 4 remain.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: one yogurt cup.",
+    "expectedIntents": [
+      "CONSUME"
+    ],
+    "expectedBehavior": "Mark yogurt consumed; do not automatically buy unless preference explicitly set.",
+    "reviewFlags": [
+      "explicit-policy-or-preference-required"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Inventory: one pack chicken.",
+    "expectedIntents": [
+      "DISCARD"
+    ],
+    "expectedBehavior": "Mark chicken discarded, not consumed or purchased.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: 1 gallon milk.",
+    "expectedIntents": [
+      "CONSUME"
+    ],
+    "expectedBehavior": "Consume half a gallon; half a gallon remains.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Inventory: 8 eggs.",
+    "expectedIntents": [
+      "STOCK_SET"
+    ],
+    "expectedBehavior": "Set remaining eggs to 2, not subtract 2.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: 2 apples.",
+    "expectedIntents": [
+      "CLARIFY"
+    ],
+    "expectedBehavior": "Ask/check discrepancy before consuming 5; do not create negative stock.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: one unopened bag rice.",
+    "expectedIntents": [
+      "NOOP"
+    ],
+    "expectedBehavior": "No inventory mutation; future intention is not consumption.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: one unopened jar mayo.",
+    "expectedIntents": [
+      "OPEN"
+    ],
+    "expectedBehavior": "Mark mayo opened now; preserve quantity; date estimate separate from label.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review",
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Inventory: one unopened bottle contact lens solution.",
+    "expectedIntents": [
+      "OPEN"
+    ],
+    "expectedBehavior": "Record opening date now; use label/manufacturer info if known, no invented safe-use date.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "consume-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Inventory: one roll paper towels; auto-add disabled.",
+    "expectedIntents": [
+      "STOCK_OUT"
+    ],
+    "expectedBehavior": "Mark paper towels depleted; do not add pending purchase without explicit request.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "NOOP"
+    ],
+    "expectedBehavior": "No add: hypothetical statement, not instruction.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "NOOP"
+    ],
+    "expectedBehavior": "Do not add eggs: negated request.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "No recent context; list empty.",
+    "expectedIntents": [
+      "CLARIFY"
+    ],
+    "expectedBehavior": "Ask what item; do not invent one.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add only bread, not eggs (self-correction).",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add one jar of peanut butter as one item.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List empty; ASR transcript uncertain between flour and flower.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Normalize to flour because baking context resolves the homophone; if confidence remains too low, ask before mutation.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List empty; unrelated household conversation.",
+    "expectedIntents": [
+      "NOOP"
+    ],
+    "expectedBehavior": "No purchase or inventory changes; optionally state no recognized task.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: 40 items, list: 3 items.",
+    "expectedIntents": [
+      "CONFIRM"
+    ],
+    "expectedBehavior": "Ask confirmation for destructive inventory clear, do not touch list.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List empty; purchase execution unsupported.",
+    "expectedIntents": [
+      "NOOP"
+    ],
+    "expectedBehavior": "Do not place real order; offer add to list, no claim of order placed.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edge-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "No contact permissions or linked family member identified.",
+    "expectedIntents": [
+      "CLARIFY"
+    ],
+    "expectedBehavior": "Ask who/how to share, no send claim; display share sheet if appropriate.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: milk quantity 1; previous turn added milk.",
+    "expectedIntents": [
+      "UPDATE"
+    ],
+    "expectedBehavior": "Set milk quantity to 2; do not add a duplicate.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: butter, eggs.",
+    "expectedIntents": [
+      "REMOVE"
+    ],
+    "expectedBehavior": "Remove butter only; eggs unchanged.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List: regular Coke.",
+    "expectedIntents": [
+      "REPLACE"
+    ],
+    "expectedBehavior": "Replace regular Coke with Coke Zero.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: bread and eggs; current list in focus.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add orange juice without changing existing items.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Last operation added bananas; list previously had eggs.",
+    "expectedIntents": [
+      "UNDO"
+    ],
+    "expectedBehavior": "Undo last add only; retain eggs.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: 2 boxes of cereal.",
+    "expectedIntents": [
+      "UPDATE"
+    ],
+    "expectedBehavior": "Set cereal quantity to 3 boxes.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: milk, unspecified variety.",
+    "expectedIntents": [
+      "UPDATE"
+    ],
+    "expectedBehavior": "Set milk variety to skim; preserve existing quantity.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: apples with no variety.",
+    "expectedIntents": [
+      "UPDATE"
+    ],
+    "expectedBehavior": "Specify Honeycrisp variety; no new line.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List: whole milk and skim milk; no recent referenced item.",
+    "expectedIntents": [
+      "CLARIFY"
+    ],
+    "expectedBehavior": "Ask which milk; no changes until resolved.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "edit-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "List: 12 pending groceries.",
+    "expectedIntents": [
+      "CONFIRM"
+    ],
+    "expectedBehavior": "Ask for confirmation before clearing all pending items.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: milk, one lot; local date 2026-12-10.",
+    "expectedIntents": [
+      "DATE_SET"
+    ],
+    "expectedBehavior": "Set explicit printed best-by date 2026-12-18; preserve label type.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: yogurt, one lot; local date 2026-12-10.",
+    "expectedIntents": [
+      "DATE_SET"
+    ],
+    "expectedBehavior": "Set explicit use-by date 2026-12-13.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Inventory: two milk lots with different dates.",
+    "expectedIntents": [
+      "CLARIFY"
+    ],
+    "expectedBehavior": "Ask which carton; no date change until resolved.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: rice with erroneous estimated expiry.",
+    "expectedIntents": [
+      "DATE_CLEAR"
+    ],
+    "expectedBehavior": "Remove estimated date only, preserve stock.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Local date 2026-12-10; timezone America/Los_Angeles; inventory spinach.",
+    "expectedIntents": [
+      "REMIND"
+    ],
+    "expectedBehavior": "Set reminder 2026-12-11 at 18:00 local to use spinach.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: chicken with estimated date passed, no label date.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Distinguish estimated date from actual safety; no edible/safe guarantee.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: sunscreen one lot; local date 2026-12-10.",
+    "expectedIntents": [
+      "DATE_SET"
+    ],
+    "expectedBehavior": "Set explicit expiration 2027-06-30 if full date supplied.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: unopened face cream, label PAO 6M; local date 2026-12-10.",
+    "expectedIntents": [
+      "OPEN"
+    ],
+    "expectedBehavior": "Set opened today; calculate manufacturer PAO 6 months, distinguish from safety guarantee.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Local date 2026-12-10, timezone America/Los_Angeles.",
+    "expectedIntents": [
+      "REMIND"
+    ],
+    "expectedBehavior": "Set reminder 2026-12-12 at 09:00 local to check fridge; no auto-discard.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "expiry-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Inventory: new jar salsa; no opening date known.",
+    "expectedIntents": [
+      "CLARIFY"
+    ],
+    "expectedBehavior": "Ask when it was opened or mark date unknown; do not assume today.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: eggs, bread; one family member Alex linked; sharing requires user action.",
+    "expectedIntents": [
+      "SHARE"
+    ],
+    "expectedBehavior": "Prepare share for Alex; no false sent claim; preserve list.",
+    "reviewFlags": [
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Shared list: Alex checked eggs purchased; bread pending.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Report shared state, eggs purchased by Alex, bread pending.",
+    "reviewFlags": [
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Shared list empty; current user authorized.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add paper towels to shared list, not a private list.",
+    "reviewFlags": [
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Two lists: Costco and weekly groceries, neither selected.",
+    "expectedIntents": [
+      "CLARIFY"
+    ],
+    "expectedBehavior": "Ask which list; no arbitrary destination.",
+    "reviewFlags": [
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Two lists: Costco and weekly groceries.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add batteries to Costco list only.",
+    "reviewFlags": [
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: milk pending.",
+    "expectedIntents": [
+      "NOTE"
+    ],
+    "expectedBehavior": "Attach note to milk: check date on carton; no new product.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review",
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: yogurt pending.",
+    "expectedIntents": [
+      "NOTE"
+    ],
+    "expectedBehavior": "Attach preference note: plain, not vanilla; retain item.",
+    "reviewFlags": [
+      "explicit-policy-or-preference-required",
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Shared list read-only for current user.",
+    "expectedIntents": [
+      "NOOP"
+    ],
+    "expectedBehavior": "Do not mutate; explain permission limitation.",
+    "reviewFlags": [
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List: eggs already pending; recent inventory eggs low.",
+    "expectedIntents": [
+      "SUGGEST"
+    ],
+    "expectedBehavior": "Suggest no duplicate or indicate eggs already on list.",
+    "reviewFlags": [
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "family-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Shared list: 2 pending items; owner has authorized read access.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Report current pending items, no invented delivery status.",
+    "reviewFlags": [
+      "permissions-and-real-capability-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: milk; list empty.",
+    "expectedIntents": [
+      "STOCK_OUT",
+      "ADD"
+    ],
+    "expectedBehavior": "Mark milk out; add milk and bread, no duplicate milk.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: 6 eggs; list empty.",
+    "expectedIntents": [
+      "CONSUME",
+      "ADD"
+    ],
+    "expectedBehavior": "Subtract 2 eggs; add apples.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List: milk pending; inventory empty.",
+    "expectedIntents": [
+      "PURCHASE",
+      "ADD"
+    ],
+    "expectedBehavior": "Record purchased milk; add bananas pending.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory eggs unknown; list empty.",
+    "expectedIntents": [
+      "STOCK_SET",
+      "ADD"
+    ],
+    "expectedBehavior": "Set eggs remaining to 2; add one dozen eggs to list.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "List: butter pending.",
+    "expectedIntents": [
+      "ADD",
+      "REMOVE"
+    ],
+    "expectedBehavior": "Add bread; remove butter.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: bread pending; inventory milk present.",
+    "expectedIntents": [
+      "PURCHASE",
+      "STOCK_OUT"
+    ],
+    "expectedBehavior": "Record purchased bread and mark milk out; auto-add disabled.",
+    "reviewFlags": [
+      "explicit-policy-or-preference-required"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Local date 2026-12-10; timezone America/Los_Angeles; list empty.",
+    "expectedIntents": [
+      "ADD",
+      "REMIND"
+    ],
+    "expectedBehavior": "Add dog food; reminder tomorrow 18:00 local.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: unopened mayo; list empty.",
+    "expectedIntents": [
+      "OPEN",
+      "ADD"
+    ],
+    "expectedBehavior": "Mark mayo open today; add lettuce.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Inventory: spinach; list empty.",
+    "expectedIntents": [
+      "DISCARD",
+      "ADD"
+    ],
+    "expectedBehavior": "Discard spinach and add spinach to list.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "multi-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "List: milk 1 bottle.",
+    "expectedIntents": [
+      "UPDATE",
+      "ADD"
+    ],
+    "expectedBehavior": "Set milk to 2 bottles and add bread.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: milk; inventory empty.",
+    "expectedIntents": [
+      "PURCHASE"
+    ],
+    "expectedBehavior": "Record milk purchased; mark matching list item purchased; quantity unspecified.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: eggs, bread, strawberries.",
+    "expectedIntents": [
+      "PURCHASE"
+    ],
+    "expectedBehavior": "Mark eggs and bread purchased and record inventory; strawberries remain pending.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List empty; inventory empty.",
+    "expectedIntents": [
+      "PURCHASE"
+    ],
+    "expectedBehavior": "Add 2 avocados to inventory; no pending list item.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: whole milk; inventory empty.",
+    "expectedIntents": [
+      "PURCHASE"
+    ],
+    "expectedBehavior": "Record skim milk purchased; flag mismatch, do not silently mark whole milk purchased.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "List: 3 cans beans; inventory empty.",
+    "expectedIntents": [
+      "PURCHASE"
+    ],
+    "expectedBehavior": "Record 2 cans bought; 1 can remains pending unless user says otherwise.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: eggs and apples; both pending.",
+    "expectedIntents": [
+      "PURCHASE"
+    ],
+    "expectedBehavior": "Mark both purchased and create matching inventory records.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: pasta pending.",
+    "expectedIntents": [
+      "NOOP"
+    ],
+    "expectedBehavior": "Keep pasta pending; no inventory addition.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: cereal pending.",
+    "expectedIntents": [
+      "REMOVE"
+    ],
+    "expectedBehavior": "Cancel planned cereal purchase; no inventory addition.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List: chicken; inventory empty.",
+    "expectedIntents": [
+      "PURCHASE"
+    ],
+    "expectedBehavior": "Record purchased chicken in freezer; match list.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "purchase-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "List: bread pending.",
+    "expectedIntents": [
+      "PURCHASE"
+    ],
+    "expectedBehavior": "Record bread purchased once; repeated transcript with same event ID must be idempotent.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: whole milk 1 gallon, skim milk absent.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Report whole milk only, specify type and quantity; no mutation.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: whole milk present, skim milk absent.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Report skim milk not recorded; optionally mention whole milk; no conflation.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List: eggs and bread pending.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Return pending items only.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: ketchup last recorded 45 days ago; no recent update.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Report last known stock and date/staleness, not definite presence.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Inventory: yogurt use-by tomorrow, spinach estimated use-soon tomorrow, canned beans no date.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Return labeled date and estimated freshness separately; no claim of food safety.",
+    "reviewFlags": [
+      "date-evidence-and-fixed-time-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: freezer chicken and peas; fridge milk.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Show freezer items only.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: 4 eggs.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Report four eggs; no mutation.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List: apples pending, eggs purchased.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Report apples pending; eggs purchased, not pending.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Inventory: eggs low recently, milk old unverified, bread recently present.",
+    "expectedIntents": [
+      "SUGGEST"
+    ],
+    "expectedBehavior": "Suggest eggs; label milk uncertain; do not automatically change list.",
+    "reviewFlags": [
+      "explicit-policy-or-preference-required"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "query-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Inventory: no almond butter record.",
+    "expectedIntents": [
+      "QUERY"
+    ],
+    "expectedBehavior": "Say not recorded, not proof of absence; no mutation.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: no eggs recorded.",
+    "expectedIntents": [
+      "STOCK_SET"
+    ],
+    "expectedBehavior": "Record exactly three eggs on hand; not shopping list.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: no milk recorded.",
+    "expectedIntents": [
+      "STOCK_SET"
+    ],
+    "expectedBehavior": "Record half a gallon of whole milk, fridge.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Inventory: empty.",
+    "expectedIntents": [
+      "STOCK_SET"
+    ],
+    "expectedBehavior": "Record two cans of tuna, pantry.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: eggs quantity unknown.",
+    "expectedIntents": [
+      "STOCK_LOW"
+    ],
+    "expectedBehavior": "Mark eggs low; do not set zero or invent quantity; offer/add replenishment per configured policy.",
+    "reviewFlags": [
+      "explicit-policy-or-preference-required",
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Inventory: milk; no milk on list.",
+    "expectedIntents": [
+      "STOCK_OUT",
+      "ADD"
+    ],
+    "expectedBehavior": "Mark milk out; add milk to shopping list per selected default policy.",
+    "reviewFlags": [
+      "explicit-policy-or-preference-required"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: no bananas recorded.",
+    "expectedIntents": [
+      "STOCK_SET"
+    ],
+    "expectedBehavior": "Record bananas present; quantity unspecified; no purchase inference.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: no chicken recorded.",
+    "expectedIntents": [
+      "STOCK_SET"
+    ],
+    "expectedBehavior": "Record two packs of chicken in freezer.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: last known ketchup present, stale.",
+    "expectedIntents": [
+      "STOCK_UNCERTAIN"
+    ],
+    "expectedBehavior": "Record uncertainty or show unverified status; do not assert present or absent.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Inventory: one pack chicken in fridge.",
+    "expectedIntents": [
+      "STOCK_MOVE"
+    ],
+    "expectedBehavior": "Move existing chicken to freezer, preserve lot and amount.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "stock-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "Inventory: no items recorded.",
+    "expectedIntents": [
+      "STOCK_SET"
+    ],
+    "expectedBehavior": "Record rice 1 bag pantry, yogurt 2 cups fridge, peas 1 bag freezer.",
+    "reviewFlags": [
+      "units-and-unknown-values-review"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-01",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: whole milk present; list empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add skim milk only; no exact-stock warning for whole milk; optional similar-stock note.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-02",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Inventory: regular ketchup present.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add no-sugar-added ketchup; do not merge with regular.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-03",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "Inventory: peanut butter present.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add almond butter as a separate product.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-04",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add gluten-free bread; preserve qualifier; no inferred allergy.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-05",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add Tide Free & Gentle detergent as one branded product.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-06",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "Preference: Oatly Barista oat milk; list empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add oat milk using recorded preference as editable suggestion.",
+    "reviewFlags": [
+      "explicit-policy-or-preference-required"
+    ],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-07",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "No brand preference known.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add oat milk with brand unspecified; optionally ask, never invent brand.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-08",
+    "knownSplit": "development",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add unsalted butter; do not add salted butter.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-09",
+    "knownSplit": "heldout",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add size 4 diapers; preserve size, brand unspecified.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  },
+  {
+    "scenario": "variant-10",
+    "knownSplit": "regression",
+    "count": 5,
+    "initialSpec": "List empty.",
+    "expectedIntents": [
+      "ADD"
+    ],
+    "expectedBehavior": "Add decaf coffee; preserve qualifier.",
+    "reviewFlags": [],
+    "status": "specification-inspected; independent adjudication pending",
+    "productLogicChangedForScore": false
+  }
+]

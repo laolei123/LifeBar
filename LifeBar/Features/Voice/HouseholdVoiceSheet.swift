@@ -38,6 +38,7 @@ struct HouseholdVoiceSheet: View {
                 }.disabled(saving)
             }
             .navigationTitle("Household assistant")
+            .interactiveDismissDisabled(saving)
             .onChange(of: text) { _, value in if !saving && value != submittedText { event = UUID().uuidString } }
             .onChange(of: speech.finalTranscript) { _, value in
                 if let value, !value.isEmpty { text = value; submit() }
@@ -49,13 +50,16 @@ struct HouseholdVoiceSheet: View {
     private func submit() {
         guard !saving, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         speech.stop(); saving = true
-        defer { saving = false }
         let id = UUID(uuidString: event) ?? UUID(); event = id.uuidString
         submittedText = text // a deferred transcript UI update must not manufacture a new retry identity
-        do {
-            response = try ItemOperations(container: context.container).executeHousehold(text: text, requestID: id)
-            // Keep editable text on any clarification/failure; receipt protects retries after uncertain UI completion.
-            applied()
-        } catch { response = error.localizedDescription }
+        let input = text
+        Task {
+            defer { saving = false }
+            do {
+                let client = try VoiceLLMClient.configured()
+                response = try await ItemOperations(container: context.container).executeHouseholdLLM(text: input, eventID: id, planningID: UUID(), client: client)
+                applied()
+            } catch { response = error.localizedDescription }
+        }
     }
 }

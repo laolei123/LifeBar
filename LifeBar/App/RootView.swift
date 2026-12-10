@@ -5,6 +5,7 @@ import SwiftData
 struct RootView: View {
     @Environment(\.modelContext) private var context
     @Query(filter: TrackedItem.activePredicate, sort: \TrackedItem.name) private var items: [TrackedItem]
+    @Query private var householdWorkspaces: [HouseholdWorkspace]
     @State private var name = ""
     @State private var themes = ThemeManager()
     @State private var editor: EditorSession?
@@ -33,6 +34,16 @@ struct RootView: View {
                 if items.isEmpty {
                     ContentUnavailableView("A little less to remember", systemImage: "sparkles",
                         description: Text("Save something here. Your LifeBars will keep the timing in view."))
+                }
+                if Config.householdVoiceEnabled, let list = ShoppingListProjection.read(householdWorkspaces.first?.payload) {
+                    Section(list.title) {
+                        ForEach(list.rows) { row in
+                            VStack(alignment: .leading) {
+                                Text(row.name)
+                                if !row.details.isEmpty { Text(row.details).font(.caption).foregroundStyle(.secondary) }
+                            }
+                        }
+                    }
                 }
                 Section("Your LifeBars") {
                     TimelineView(.periodic(from: .now, by: 60)) { timeline in

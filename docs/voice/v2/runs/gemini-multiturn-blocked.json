@@ -1,0 +1,14 @@
+{
+  "status": "BLOCKED",
+  "mode": "gemini",
+  "cohort": "multiturn",
+  "realAPICalls": 0,
+  "accuracy": null,
+  "costUSD": null,
+  "blockers": [
+    "GEMINI_API_KEY absent",
+    "VOICE_GEMINI_MODEL not selected",
+    "Explicit --max-usd budget missing",
+    "Operator-verified --pricing JSON missing"
+  ]
+}

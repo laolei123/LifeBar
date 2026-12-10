@@ -474,7 +474,7 @@ final class ItemOperations {
     }
     /// Accepted utterance -> pure rules -> validated snapshots -> a SINGLE SwiftData save.
     /// Low-risk supported actions execute immediately; ambiguity/failure returns without writes.
-    func executeHousehold(text: String, requestID: UUID, at now: Date = .now) throws -> String {
+    func executeHousehold(text: String, requestID: UUID, at now: Date = .now, plan: [String: Any]? = nil, planContext: [String: Any]? = nil, expectedState: Data? = nil) throws -> String {
         if try hasApplied(requestID) { return "Already saved. No duplicate purchase was created." }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: ".", with: "") == "undo" {
             return try undo() ? "Undone." : "Nothing to undo."
@@ -488,23 +488,15 @@ final class ItemOperations {
             let inventory = try readAll()
             let iso = ISO8601DateFormatter()
             iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            let projections: [[String: Any]] = try inventory.map { snapshot in
-                var value = try snapshot.householdData.map(HouseholdVoiceRuntime.object) ?? [:]
-                value["id"] = snapshot.id.uuidString.lowercased()
-                value["name"] = snapshot.name
-                value["status"] = snapshot.statusRaw
-                for key in ["quantity", "unit", "brand", "size", "location"] where value[key] == nil { value[key] = NSNull() }
-                if value["stock"] == nil { value["stock"] = "unknown" }
-                let record = try snapshot.makeItem().lifecycleRecord()
-                if value["date"] == nil, let date = record.dates.last, let day = date.dateOnly {
-                    value["date"] = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
-                    value["label"] = date.label.rawValue
-                    value["dateSource"] = date.evidence.verification == .estimated ? "estimated" : "recorded"
-                }
-                return value
-            }
+            let projections = try householdProjections(inventory)
             state["inventory"] = projections
-            let output = try runtime.call("handle", arguments: [state, text, requestID.uuidString.lowercased(), iso.string(from: now)])
+            if let expectedState, try HouseholdVoiceRuntime.data(state) != expectedState { throw Failure.undoConflict }
+            let output: [String: Any]
+            if let plan, let planContext {
+                output = try runtime.call("handlePlan", arguments: [state, plan, planContext, requestID.uuidString.lowercased(), iso.string(from: now)], namespace: "VoicePlanV2")
+            } else {
+                output = try runtime.call("handle", arguments: [state, text, requestID.uuidString.lowercased(), iso.string(from: now)])
+            }
             guard let status = output["status"] as? String, let message = output["message"] as? String else { throw Failure.invalidInput }
             if let commands = output["commands"] as? [[String: Any]], commands.count == 1, commands.first?["kind"] as? String == "UNDO" {
                 return try undo() ? "Undone." : "Nothing to undo."
@@ -588,6 +580,41 @@ final class ItemOperations {
             try context.save()
             return message
         } catch { context.rollback(); throw error }
+    }
+    private func householdProjections(_ inventory: [ItemSnapshot]) throws -> [[String: Any]] {
+        return try inventory.map { snapshot in
+                var value = try snapshot.householdData.map(HouseholdVoiceRuntime.object) ?? [:]
+                value["id"] = snapshot.id.uuidString.lowercased()
+                value["name"] = snapshot.name
+                value["status"] = snapshot.statusRaw
+                for key in ["quantity", "unit", "brand", "size", "location"] where value[key] == nil { value[key] = NSNull() }
+                if value["stock"] == nil { value["stock"] = "unknown" }
+                let record = try snapshot.makeItem().lifecycleRecord()
+                value["recordRevision"] = record.revision
+                if value["date"] == nil, let date = record.dates.last, let day = date.dateOnly {
+                    value["date"] = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+                    value["label"] = date.label.rawValue
+                    value["dateSource"] = date.evidence.verification == .estimated ? "estimated" : "recorded"
+                }
+                return value
+            }
+    }
+    func executeHouseholdLLM(text: String, eventID: UUID, planningID: UUID, client: VoiceLLMClient, at now: Date = .now) async throws -> String {
+        if try hasApplied(eventID) { return "Already saved. No duplicate purchase was created." }
+        refresh()
+        let runtime = try HouseholdVoiceRuntime()
+        var state = try householdWorkspace().map { try HouseholdVoiceRuntime.object($0.payload) } ?? runtime.call("empty", arguments: [])
+        state["inventory"] = try householdProjections(readAll())
+        let before = try HouseholdVoiceRuntime.data(state)
+        let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let minimized = try runtime.call("buildContext", arguments: [state, text, planningID.uuidString.lowercased(), iso.string(from: now), TimeZone.current.identifier, Locale.current.identifier.replacingOccurrences(of: "_", with: "-")], namespace: "VoicePlanV2")
+        let body = try HouseholdVoiceRuntime.data(minimized)
+        let response = try await client.plan(body: body)
+        try Task.checkCancellation()
+        let envelope = try HouseholdVoiceRuntime.object(response)
+        guard let plan = envelope["plan"] as? [String: Any] else { throw Failure.invalidInput }
+        // Re-read canonical records and revalidate revisions after the network await, before any write.
+        return try executeHousehold(text: text, requestID: eventID, at: now, plan: plan, planContext: minimized, expectedState: before)
     }
     private func undoHousehold(_ log: OperationLog) throws -> Bool {
         guard let data = log.after else { throw Failure.invalidInput }

@@ -1,0 +1,189 @@
+{
+  "date": "2026-12-10",
+  "checks": [
+    {
+      "command": "npm --prefix worker run typecheck",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "\n> lifebar-worker@0.1.0 typecheck\n> tsc --noEmit\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "npm --prefix worker test",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "\n> lifebar-worker@0.1.0 test\n> vitest run\n\n\n RUN  v5.1.2 /workspace/LifeBar/worker\n\n\n Test Files  7 passed (7)\n      Tests  106 passed (106)\n   Start at  15:30:19\n   Duration  3.15s (tests 57%, import 36%, transform 5%, worker 2%)\n\n    Isolate  7 workers spawned \u00b7 ~139ms startup each (spawn + environment, per file)\n             at least ~832ms faster with isolate: false \u2014 reuses workers across files instead of one per file\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "node --test --test-isolation=none tests/voice/engine.test.cjs",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "\u2714 a purchase plan never manufactures stock (11.018673ms)\n\u2714 unknown quantities stay unknown (2.96343ms)\n\u2714 specifications and brands never auto-merge (1.237356ms)\n\u2714 partial purchase leaves remainder pending (0.501537ms)\n\u2714 purchase specification mismatch cannot resolve another variant (0.813029ms)\n\u2714 replay remains idempotent after undo and relaunch serialization (1.362065ms)\n\u2714 different event IDs are distinct legitimate purchases (0.257113ms)\n\u2714 quantity overdraw blocks entire mixed batch (0.615312ms)\n\u2714 unknown and incompatible quantities cannot be subtracted (0.425016ms)\n\u2714 unquantified use is not silently all of stock (0.744652ms)\n\u2714 low stock does not mean zero stock (0.300633ms)\n\u2714 permission failures rollback every operation (0.221013ms)\n\u2714 multiple batches require clarification rather than arbitrary consumption (0.692881ms)\n\u2714 conversation correction updates last list item without duplicate (0.902969ms)\n\u2714 read-only query cannot refresh stale inventory confirmation (0.843023ms)\n\u2714 negation and hypothetical conversation do not add (0.208556ms)\n\u2714 unsupported operation rejects without partial writes (0.216359ms)\n\u2714 negative, nonfinite and duplicate IDs rejected (0.597949ms)\n\u2714 date changes do not assert a current stock measurement (0.98946ms)\n\u2714 raw provider data cannot mutate supplied state by reference (0.138816ms)\n\u2139 tests 20\n\u2139 suites 0\n\u2139 pass 20\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 51.025304\n",
+      "stderr": ""
+    },
+    {
+      "command": "node --check Shared/Voice/HouseholdVoice.js",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check Shared/Voice/VoicePlanV2.js",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check worker/scripts/live-benchmark.mjs",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check worker/scripts/seal-acceptance.mjs",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check worker/scripts/list-provider-models.mjs",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --check worker/scripts/compare-models.mjs",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scripts/static_audit.py",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "PASS: YAML, target/source/scheme references, entitlements, schema inventory; 50 Swift files, 134 XCTest methods.\nSwift syntax, type checking, SwiftData macros, builds and XCTest execution: NOT VERIFIED.\n",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scripts/check_phase15_contracts.py",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "PASS: Phase 1 fixture fields, additive persisted columns, snapshot parity, 5-model additive schema, preset/date/query safeguards, configuration and unsafe-cast scan.\nThese are source assertions, not Swift behavior tests or proof of migration correctness.\n",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scripts/check_mvp_contracts.py",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "PASS: two active time engines; retired input commands blocked; permission keys; no duplicate top-level types (112 declarations).\nSwift SDK/concurrency/SwiftData behavior and device performance remain unverified.\n",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scripts/check_swift_syntax.py",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "PASS: Swift grammar parser accepted 50 files. SDK types and macros NOT VERIFIED.\n",
+      "stderr": ""
+    },
+    {
+      "command": "node --experimental-transform-types worker/scripts/live-benchmark.mjs --mode=gemini",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 2,
+      "stdout": "{\n  \"status\": \"BLOCKED\",\n  \"mode\": \"gemini\",\n  \"cohort\": \"known550\",\n  \"realAPICalls\": 0,\n  \"accuracy\": null,\n  \"costUSD\": null,\n  \"blockers\": [\n    \"GEMINI_API_KEY absent\",\n    \"VOICE_GEMINI_MODEL not selected\",\n    \"Explicit --max-usd budget missing\",\n    \"Operator-verified --pricing JSON missing\"\n  ]\n}\n",
+      "stderr": "(node:5386) ExperimentalWarning: Transform Types is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+    },
+    {
+      "command": "node --experimental-transform-types worker/scripts/live-benchmark.mjs --mode=openai",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 2,
+      "stdout": "{\n  \"status\": \"BLOCKED\",\n  \"mode\": \"openai\",\n  \"cohort\": \"known550\",\n  \"realAPICalls\": 0,\n  \"accuracy\": null,\n  \"costUSD\": null,\n  \"blockers\": [\n    \"OPENAI_API_KEY absent\",\n    \"VOICE_OPENAI_MODEL not selected\",\n    \"Explicit --max-usd budget missing\",\n    \"Operator-verified --pricing JSON missing\"\n  ]\n}\n",
+      "stderr": "(node:5393) ExperimentalWarning: Transform Types is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+    },
+    {
+      "command": "node --experimental-transform-types worker/scripts/live-benchmark.mjs --mode=fallback-gemini-first",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 2,
+      "stdout": "{\n  \"status\": \"BLOCKED\",\n  \"mode\": \"fallback-gemini-first\",\n  \"cohort\": \"known550\",\n  \"realAPICalls\": 0,\n  \"accuracy\": null,\n  \"costUSD\": null,\n  \"blockers\": [\n    \"GEMINI_API_KEY absent\",\n    \"OPENAI_API_KEY absent\",\n    \"VOICE_GEMINI_MODEL not selected\",\n    \"VOICE_OPENAI_MODEL not selected\",\n    \"Explicit --max-usd budget missing\",\n    \"Operator-verified --pricing JSON missing\"\n  ]\n}\n",
+      "stderr": "(node:5400) ExperimentalWarning: Transform Types is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+    },
+    {
+      "command": "node --experimental-transform-types worker/scripts/live-benchmark.mjs --mode=fallback-openai-first",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 2,
+      "stdout": "{\n  \"status\": \"BLOCKED\",\n  \"mode\": \"fallback-openai-first\",\n  \"cohort\": \"known550\",\n  \"realAPICalls\": 0,\n  \"accuracy\": null,\n  \"costUSD\": null,\n  \"blockers\": [\n    \"GEMINI_API_KEY absent\",\n    \"OPENAI_API_KEY absent\",\n    \"VOICE_GEMINI_MODEL not selected\",\n    \"VOICE_OPENAI_MODEL not selected\",\n    \"Explicit --max-usd budget missing\",\n    \"Operator-verified --pricing JSON missing\"\n  ]\n}\n",
+      "stderr": "(node:5407) ExperimentalWarning: Transform Types is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+    },
+    {
+      "command": "node --experimental-transform-types worker/scripts/live-benchmark.mjs --mode=gemini --dialogues=tests/voice/v2-dialogues.json",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 2,
+      "stdout": "{\n  \"status\": \"BLOCKED\",\n  \"mode\": \"gemini\",\n  \"cohort\": \"multiturn\",\n  \"realAPICalls\": 0,\n  \"accuracy\": null,\n  \"costUSD\": null,\n  \"blockers\": [\n    \"GEMINI_API_KEY absent\",\n    \"VOICE_GEMINI_MODEL not selected\",\n    \"Explicit --max-usd budget missing\",\n    \"Operator-verified --pricing JSON missing\"\n  ]\n}\n",
+      "stderr": "(node:5414) ExperimentalWarning: Transform Types is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n"
+    },
+    {
+      "command": "node worker/scripts/compare-models.mjs",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 2,
+      "stdout": "{\n  \"provenance\": \"BLOCKED\",\n  \"realAPICalls\": 0,\n  \"selectedPrimary\": null,\n  \"policy\": \"Only complete live known-data runs meeting safety/accuracy gates; then quality, estimated cost, p95. Independent acceptance still required.\",\n  \"matrix\": [\n    {\n      \"mode\": \"gemini\",\n      \"status\": \"BLOCKED\",\n      \"accuracy\": null,\n      \"cost\": null\n    },\n    {\n      \"mode\": \"openai\",\n      \"status\": \"BLOCKED\",\n      \"accuracy\": null,\n      \"cost\": null\n    },\n    {\n      \"mode\": \"fallback-gemini-first\",\n      \"status\": \"BLOCKED\",\n      \"accuracy\": null,\n      \"cost\": null\n    },\n    {\n      \"mode\": \"fallback-openai-first\",\n      \"status\": \"BLOCKED\",\n      \"accuracy\": null,\n      \"cost\": null\n    }\n  ],\n  \"productionAccepted\": false\n}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node worker/scripts/list-provider-models.mjs",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 2,
+      "stdout": "{\"status\":\"BLOCKED\",\"missing\":[\"GEMINI_API_KEY\",\"OPENAI_API_KEY\"],\"semanticAPICalls\":0}\n",
+      "stderr": ""
+    },
+    {
+      "command": "node node_modules/wrangler/bin/wrangler.js deploy --dry-run --outdir /tmp/lifebar-voice-v2-bundle",
+      "cwd": "/workspace/LifeBar/worker",
+      "exitCode": 0,
+      "stdout": "\n \u26c5\ufe0f wrangler 4.171.0\n\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\nTotal Upload: 840.31 KiB / gzip: 139.46 KiB\nYour Worker has access to the following bindings:\nBinding                                                           Resource                  \nenv.QUOTA_COORDINATOR (QuotaCoordinator)                          Durable Object            \nenv.VOICE_PLANS (VoicePlanCoordinator)                            Durable Object            \nenv.QUOTA_KV (REPLACE_WITH_QUOTA_KV_NAMESPACE_ID)                 KV Namespace              \nenv.PRIMARY_MODEL (\"gemini-3.5-flash-lite\")                       Environment Variable      \nenv.FALLBACK_MODEL (\"gpt-4o-mini\")                                Environment Variable      \nenv.PROVIDER_TIMEOUT_MS (\"5000\")                                  Environment Variable      \nenv.AI_DEADLINE_MS (\"12000\")                                      Environment Variable      \nenv.APPLE_VERIFIER_URL (\"\")                                       Environment Variable      \n\n--dry-run: exiting now.\n",
+      "stderr": "\u001b[33m\u25b2 \u001b[43;33m[\u001b[43;30mWARNING\u001b[43;33m]\u001b[0m \u001b[1mProxy environment variables detected. We'll use your proxy for fetch requests.\u001b[0m\n\n\n"
+    },
+    {
+      "command": "git diff --check",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "npm --prefix worker test (final staged candidate)",
+      "cwd": "/workspace/LifeBar",
+      "exitCode": 0,
+      "stdout": "\n> lifebar-worker@0.1.0 test\n> vitest run\n\n\n RUN  v5.1.2 /workspace/LifeBar/worker\n\n\n Test Files  7 passed (7)\n      Tests  108 passed (108)\n   Start at  15:37:23\n   Duration  3.76s (tests 57%, import 37%, transform 4%, worker 2%)\n\n    Isolate  7 workers spawned \u00b7 ~179ms startup each (spawn + environment, per file)\n             at least ~1.08s faster with isolate: false \u2014 reuses workers across files instead of one per file\n\n",
+      "stderr": ""
+    },
+    {
+      "command": "git diff --cached --check",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "interpretUnchanged": true,
+  "interpretSHA256": "a12f7a34c3a855713ffa5b6db52410004607ab131d192af6a5a0b32f8c4bd39b",
+  "realSemanticAPICalls": 0,
+  "releaseEnabled": false,
+  "secretPresence": {
+    "GEMINI_API_KEY": false,
+    "OPENAI_API_KEY": false
+  },
+  "notExecuted": [
+    "Swift compilation",
+    "Swift XCTest",
+    "actual SwiftData disk migration",
+    "real provider accuracy/cost/latency",
+    "physical voice/ASR",
+    "fresh independent acceptance",
+    "production deployment"
+  ]
+}

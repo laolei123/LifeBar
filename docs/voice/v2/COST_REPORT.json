@@ -1,0 +1,10 @@
+{
+  "status": "BLOCKED",
+  "semanticAPICalls": 0,
+  "incurredByThisRunnerUSD": 0,
+  "measuredModelCostUSD": null,
+  "costPerCorrectOperationUSD": null,
+  "modelWinner": null,
+  "pricing": "not configured or fabricated",
+  "mockProviderCallsIncluded": false
+}

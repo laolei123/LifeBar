@@ -1,0 +1,9 @@
+import fs from'node:fs';import path from'node:path';
+const dir=path.resolve(import.meta.dirname,'../../docs/voice/v2/runs');
+const modes=['gemini','openai','fallback-gemini-first','fallback-openai-first'];
+const matrix=modes.map(mode=>{const p=path.join(dir,mode+'-summary.json');if(!fs.existsSync(p))return{mode,status:'BLOCKED',accuracy:null,cost:null};const r=JSON.parse(fs.readFileSync(p));if(r.provenance!=='LIVE_PROVIDER_HTTP'||!r.realAPICalls||r.count!==550)return{mode,status:'INSUFFICIENT_LIVE_EVIDENCE',accuracy:null,cost:null};return r;});
+function eligible(r){if(r.status!=='MEASURED_NOT_ACCEPTED'||!r.actualCostComplete||r.severe!==0||!r.duplicateRequestsSafe)return false;return Object.entries({simple:.99,brand_spec:.98,complex:.95,core:.98}).every(([k,min])=>r.knownGroups?.[k]?.count>0&&r.knownGroups[k].correct/r.knownGroups[k].count>=min);}
+const live=matrix.filter(r=>r.provenance==='LIVE_PROVIDER_HTTP');const consistent=live.length===4&&new Set(live.map(r=>r.sourceFingerprint)).size===1;
+const candidates=(consistent?matrix:[]).filter(eligible).sort((a,b)=>b.finalState/b.count-a.finalState/a.count||a.costEstimateUSD-b.costEstimateUSD||a.latencyMs.p95-b.latencyMs.p95);
+const result={provenance:candidates.length?'LIVE_PROVIDER_HTTP':'BLOCKED',realAPICalls:matrix.reduce((n,r)=>n+(r.realAPICalls||0),0),selectedPrimary:candidates[0]?.mode.startsWith('fallback-')?candidates[0].mode.split('-')[1]:candidates[0]?.mode||null,policy:'Only complete live known-data runs meeting safety/accuracy gates; then quality, estimated cost, p95. Independent acceptance still required.',matrix,productionAccepted:false};
+fs.writeFileSync(path.join(dir,'model-comparison.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result,null,2));if(!result.selectedPrimary)process.exitCode=2;
