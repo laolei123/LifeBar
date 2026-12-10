@@ -37,7 +37,7 @@ models = set()
 for path in shared:
     models.update(re.findall(r'@Model\s+final class (\w+)', path.read_text()))
 container = (root / 'Shared/Persistence/SharedModelContainer.swift').read_text()
-assert models == {'TrackedItem', 'OperationLog', 'ItemImageAsset', 'LifecycleHistoryEvent'}
+assert models == {'TrackedItem', 'OperationLog', 'ItemImageAsset', 'LifecycleHistoryEvent', 'HouseholdWorkspace'}
 for model in models:
     assert model + '.self' in container
 preset = (root / 'Shared/Catalog/ItemPreset.swift').read_text().split('    func makeItem')[1]
@@ -52,5 +52,5 @@ assert 'context.rollback()' in operations and 'Set(changes.map' in operations
 for path in [*shared, *(root / 'LifeBar').rglob('*.swift')]:
     text = path.read_text()
     assert not re.search(r'\btry!|\bas!|\bTombstone|\bRIP\b|breathing|flashing', text), path
-print('PASS: Phase 1 fixture fields, additive persisted columns, snapshot parity, 4-model schema, preset/date/query safeguards, configuration and unsafe-cast scan.')
+print('PASS: Phase 1 fixture fields, additive persisted columns, snapshot parity, 5-model additive schema, preset/date/query safeguards, configuration and unsafe-cast scan.')
 print('These are source assertions, not Swift behavior tests or proof of migration correctness.')

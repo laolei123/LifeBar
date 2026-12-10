@@ -19,6 +19,7 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
     var photoData: Data?
     var lifecycleData: Data?
     var imageAssetID: String?
+    var householdData: Data?
     var resolvedAt: Date?
     var isSample: Bool
 
@@ -40,6 +41,7 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
         photoData = item.photoData
         lifecycleData = item.lifecycleData
         imageAssetID = item.imageAssetID
+        householdData = item.householdData
         resolvedAt = item.resolvedAt
         isSample = item.isSample
     }
@@ -62,6 +64,7 @@ struct ItemSnapshot: Codable, Equatable, Sendable {
         item.photoData = photoData
         item.lifecycleData = lifecycleData
         item.imageAssetID = imageAssetID
+        item.householdData = householdData
         item.resolvedAt = resolvedAt
         item.isSample = isSample
     }

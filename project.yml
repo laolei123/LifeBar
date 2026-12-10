@@ -25,6 +25,10 @@ targets:
     sources:
       - path: LifeBar
       - path: Shared
+        excludes:
+          - Voice/HouseholdVoice.js
+      - path: Shared/Voice/HouseholdVoice.js
+        buildPhase: resources
     entitlements:
       path: LifeBar/LifeBar.entitlements
       properties:

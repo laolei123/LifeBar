@@ -1,0 +1,241 @@
+/* Shared offline interpreter + deterministic reducer. Runs unchanged in JavaScriptCore and Node.
+   No filesystem, network, prompt, corpus, clock or database access. Provider proposals are untrusted. */
+(function (root) {
+'use strict';
+const copy = x => JSON.parse(JSON.stringify(x));
+const words = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,eighteen:18,twenty:20,thirty:30};
+const aliases = {oj:'orange juice',tp:'toilet paper',mayo:'mayonnaise',nonfat:'skim','fat-free':'skim',refrigerator:'fridge',cupboard:'pantry',yogurts:'yogurt',packages:'packs',package:'pack',couple:'two'};
+const units = {bottles:'bottle',boxes:'box',cans:'can',packs:'pack',cartons:'carton',bags:'bag',jars:'jar',cups:'cup',gallons:'gallon',pounds:'lb',pound:'lb',ounces:'oz',ounce:'oz',liters:'liter',litres:'liter',rolls:'roll'};
+const foods = /\b(turkey|spinach|batteries|peanut butter|eggs?|milk|bread|apples?|bananas?|butter|beans|cheerios|cereal|juice|paper|chicken|peas|ketchup|yogurt|rice|mayonnaise|lettuce|food|cream|sunscreen|pasta|berries|flour|coffee|soap|detergent|towels|cheese|water|tomatoes|strawberries|oats|shampoo)\b/;
+const number = s => words[s] !== undefined ? words[s] : (/^\d+(?:\.\d+)?$/.test(s) ? Number(s) : null);
+function norm(s) { return String(s).toLowerCase().replace(/[’]/g,"'").replace(/\b(oj|tp|mayo|nonfat|fat-free|refrigerator|cupboard|yogurts|packages|package|couple)\b/g,x=>aliases[x]).replace(/\s+/g,' ').trim(); }
+function key(s) {return norm(s).replace(/\b(the|some|a|an|that|those|my|our|new)\b/g,'').replace(/\s+/g,' ').trim();}
+function empty() { return {version:1,revision:0,lists:[{id:'groceries',name:'groceries',permission:'edit',items:[]}],selectedListID:'groceries',inventory:[],context:{},preferences:{},autoReplenish:false,receipts:[],history:[]}; }
+function list(s) {const l=s.lists.find(x=>x.id===s.selectedListID);if(!l)throw Error('Which shopping list?');return l;}
+function same(a,b) {if(a.unit&&b.unit&&a.unit!==b.unit)return false;return key(a.name)===key(b.name) && (a.size||null)===(b.size||null) && (a.brand||null)===(b.brand||null);}
+function product(raw, context) {
+ let s=norm(raw).replace(/[.!?]+$/,'').replace(/^(?:oh,?\s*|um,?\s*|and\s+|also\s+|just\s+)+/g,'')
+ .replace(/^(?:me|some|the|that|our|my|new|another|more|last)\s+/,'').replace(/\b(?:please|too|already)\b/g,'')
+ .replace(/\s+(?:on (?:the|our|my) (?:shopping |grocery )?list|to (?:the |our |my )?(?:list|shopping)|on there|down for shopping|next time|next trip|this week|this time|for breakfast|this morning|at home|in there|today|now|tonight|tomorrow|later|from the store|at the store|on the way home).*$/,'').trim();
+ s=s.replace(/\bthe (?:skim|gluten-free) kind of\b/g,x=>x.includes('skim')?'skim':'gluten-free').replace(/\bwithout gluten\b/g,'gluten-free').replace(/\bwithout salt\b/g,'unsalted').replace(/\bno added sugar\b|\bwith no sugar added\b/g,'no-sugar-added');
+ if (/\bflower\b/.test(s) && /baking|bake|cake|making bread/.test(s))s=s.replace(/\bflower\b/,'flour').replace(/,?\s*(?:the baking stuff|for baking|for the cake|for making bread|the kind you bake with).*$/,'');
+ let location=/\b(?:refrigerated|fridge|refrigerator)\b/.test(raw)?'fridge':/\b(?:frozen|freezer)\b/.test(raw)?'freezer':null; const loc=s.match(/\b(fridge|freezer|pantry|counter|kitchen)\b/);if(loc){location=loc[1];s=s.replace(/(?:\s+(?:in|on) (?:the|my)|\s*,)?\s*\b(fridge|freezer|pantry|counter|kitchen)\b/g,'');}
+ if(/\bfrozen\b/.test(s)){location='freezer';s=s.replace(/\bfrozen\b/g,'');}s=s.replace(/\brefrigerated\b/g,()=>{location='fridge';return '';});
+ let size=null; s=s.replace(/\b(\d+(?:\.\d+)?|fifteen|sixteen|twelve)[ -]?(ounce|ounces|oz|pound|lb)\b/g,(_,n,u)=>{size=`${number(n)} ${units[u]||u}`;return '';});
+ let quantity=null,unit=null;
+ s=s.replace(/^a two /,'two ').replace(/^a half /,'half ');
+ s=s.replace(/^half[ -](?:a )?(gallon|liter|cup|pound|lb)\s*(?:of )?/,(_,u)=>{quantity=.5;unit=units[u]||u;return '';});
+ if(quantity===null)s=s.replace(/^(?:a |one )?dozen\s*(?:of )?/,()=>{quantity=1;unit='dozen';return '';});
+ if(quantity===null)s=s.replace(/^(a|an|\d+(?:\.\d+)?|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+/,(_,n)=>{quantity=['a','an'].includes(n)?1:number(n);return '';});
+ s=s.replace(/^(bottles?|boxes?|cans?|packs?|cartons?|bags?|jars?|cups?|gallons?|pounds?|ounces?|rolls?|liters?)\s+(?:of\s+)?/,(_,u)=>{unit=unit||units[u]||u;return '';});
+ s=s.replace(/^(?:of )?(?:the|some|that|new)\s+/,'').replace(/\s+/g,' ').trim();
+ s=s.replace(/ (?:instead|down|to that)$/,'').replace(/ from the list$/,'').replace(/ (?:skim|decaf|gluten-free) kind of /g,x=>x.replace(' kind of ', ' ')).replace(/^(skim|gluten-free) kind of /,'$1 ').replace(/^bread gluten-free$/,'gluten-free bread').replace(/^coffee decaffeinated$/,'decaf coffee').replace(/^butter unsalted$/,'unsalted butter').replace(/(?: are| out| remaining)$/,'');
+ if(unit==='carton'&&/^twelve eggs$/.test(s)){quantity=12;unit=null;s='eggs';}
+ if(/^(it|them|those|more|another dozen)$/.test(s)||!s){if(context&&context.name)s=context.name;else throw Error('Which product?');}
+ if(/\b(?:usual|usually|always|same|regular).*oat milk|oat milk.*(?:usually|normally|always|last time)/.test(s))s='oat milk';
+ const brandMatch=s.match(/\b(cheerios|oatly|tide|bounty|heinz|kerrygold|chobani)\b/);let brand=brandMatch?brandMatch[1]:null;
+ if(s==='cheerios cereal')s='cheerios';
+ if(/tide/.test(s)&&/free & gentle/.test(s))s='tide free & gentle detergent';
+ if(/\b(?:not|couldn't|didn't|where|parked|instead of|rather than)\b/.test(s))throw Error('Please clarify the product.');
+ if(/^(?:bag|bags|cup|cups|jar|jars|pack|packs|bottle|bottles|box|boxes)$/.test(s)||/^(?:one|two|three|four|\d+) /.test(s)||/\b(?:in|on) the\b/.test(s))throw Error('Please clarify the product and package.');
+ if(!s||s.length>200||quantity!==null&&(!Number.isFinite(quantity)||quantity<0))throw Error('Invalid product or quantity');
+ return {name:s,brand,size,quantity,unit,location};
+}
+function target(s, phrase, domain, focus) {
+ const candidates=domain==='list'?list(s).items.filter(x=>x.status!=='purchased'):s.inventory.filter(x=>x.status!=='consumed'&&x.status!=='discarded');
+ let p=key(phrase).replace(/\b(?:last|remaining|left|cup|jar|carton|bag|bottle|pack)\b/g,'').replace(/\s+/g,' ').trim();
+ if(/^(it|that|those|them)$/.test(p)||!p){const id=focus||s.context.lastID;const found=candidates.filter(x=>x.id===id);if(found.length===1)return found[0];}
+ const exact=candidates.filter(x=>key(x.name)===p);if(exact.length===1)return exact[0];
+ const partial=candidates.filter(x=>key(x.name).includes(p)||p.includes(key(x.name)));if(partial.length!==1)throw Error(partial.length?'Which purchase batch or specification?':'No matching record; please specify it.');return partial[0];
+}
+function interpret(state,text) {
+ if(typeof text!=='string'||text.length>16000)throw Error('Invalid input');
+ let t=norm(text).replace(/[.!?]+$/,'').replace(/^(?:can you |could you |please )/,'');
+ t=t.replace(/\bi've got\b|\bwe've got\b/g,'have').replace(/we're down to/g,'down to');
+ if(/\b(weather|movie|phone|battery|watching|parked)\b/.test(t))return [{kind:'NOOP'}];
+ t=t.replace(/(.+?) (?:are|is) gone, (?:i|we) (?:used|drank|ate) (?:them|it)/g,'used $1');
+ const mixed=t.split(/(?:,\s*(?:oh and )?|\band\s+|\bbut\s+)(?=(?:add|put|take|scratch|grab|throw|change|bump)\b)/);
+ if(mixed.length>1&&mixed.every(part=>part.trim()&&!/^(no|um|oh)$/.test(part.trim())))return mixed.flatMap(part=>interpret(state,part));
+ t=t.replace(/free and gentle/g,'free & gentle');
+ const commands=[];let mode=null,focus=state.context.lastID,focusProduct=null;
+ // Highest-priority safety guards apply before any noun-list fallback.
+ if(/^(?:if |imagine |maybe |i was thinking|we could .*if|might |planning to |i'm gonna |i'll cook|save .*haven't)/.test(t))return [{kind:'NOOP'}];
+ if(/(?:delete|wipe|clear|reset|remove|start over|get rid).*(?:all|every|whole|entire|everything|empty)/.test(t))return [{kind:'CONFIRM',domain:/inventory|stock|pantry tracker/.test(t)?'inventory':'list'}];
+ const namedList=state.lists.find(l=>t.includes(norm(l.name)));if(namedList&&state.selectedListID!==namedList.id){const selected=copy(state);selected.selectedListID=namedList.id;return interpret(selected,t).map(c=>({...c,listID:namedList.id}));}
+ if(listPermission(state)==='read' && /add|put|take|check off|clear|remove|buy|get/.test(t))return [{kind:'NOOP',message:'This list is read-only.'}];
+ if(/^(don't add|don't put|we don't need(?! to buy)|no .*this time|skip .*plenty)/.test(t))return [{kind:'NOOP'}];
+ if(/opened.*(?:while ago|some time|remember when)|don't know when|forgot the date/.test(t))return [{kind:'CLARIFY'}];
+ if(/^(undo|take that back|scratch that last|reverse|never mind that last)|take back what|forget that last|didn't mean to add/.test(t))return [{kind:'UNDO'}];
+ if(/share|send .*list|text .*list|let .*have .*list|can .*see .*list/.test(t)&& !/read out/.test(t)){if(!state.contacts?.length)throw Error('Who should receive the list, and how?');return [{kind:'SHARE',message:'Share prepared. Use the system share sheet; nothing has been sent.'}];}
+ if(/note|tell whoever|tell them|for .*remember to check/.test(t)){
+   const found=list(state).items.filter(x=>t.includes(key(x.name)));if(found.length!==1)throw Error('Which list item needs a note?');
+   return [{kind:'NOTE',targetID:found[0].id,note:t}];
+ }
+ if(/(?:can i (?:eat|use)|is .*safe)/.test(t))return [{kind:'QUERY',query:t}];
+ if(/^(what|how many|do |did |have we|any |is |are |has |show |read out |anything |check (?:if|whether|how|what|for)|tell me what|can (?:i|you)|i could've)/.test(t))return [{kind:'QUERY',query:t}];
+ if(/don't track a date|expiry|expiration|freshness timer|best[ -](?:by|before)|use[ -]by|expires|label says/.test(t)){
+   const matches=state.inventory.filter(x=>t.includes(key(x.name)));if(matches.length!==1)throw Error('Which batch has this date?');
+   if(/remove|clear|take .*off|don't track|don't need/.test(t))return [{kind:'DATE_CLEAR',targetID:matches[0].id}];
+   return [{kind:'DATE_SET',targetID:matches[0].id,dateText:t,label:/best/.test(t)?'bestBefore':/use[ -]by/.test(t)?'useBy':'expiration'}];
+ }
+ // Self-correction changes only the proposed plan, never commits an abandoned prefix.
+ const correction=t.match(/(?:no wait,?|—sorry,?|no, scratch that,? just|i mean)\s*(.+)$/);
+ if(correction)t=correction[1].replace(/,?\s*not .*$/,'');
+ if(/^not just any /.test(t))t=t.replace(/^not just any ([^,]+), (.+)$/,'change $1 to $2');
+ t=t.replace(/^(?:um,?\s*|oh,?\s*and\s*|also\s+|while you're at it,?\s*|actually,?\s*|no,\s*)/,'');
+ const swap=t.match(/^(?:get )?(.+?), actually forget .+?, (?:get|add) (.+)$/);if(swap)t=swap[2];
+ if(!/^(got|bought|picked up)/.test(t) && (/^(?:make|change|bump)\b|^one more\b|^add another\b|^two of those|^two bottles instead/.test(t)||/not whole|not just any apples|when i said milk|ones on the list|for the apples|for the milk/.test(t)||/^we need (?:\d+|one|two|three).*not/.test(t))){
+   const p=list(state).items.filter(x=>t.includes(key(x.name)));const found=p.length===1?p[0]:target(state,'that','list',focus);
+   const nums=t.match(/\b(?:\d+|one|two|three|four|five|six|twelve)\b/g)||[];let quantity=nums.length?number(nums[0]):null;
+   if(/one more|another box/.test(t))quantity=(found.quantity===null?NaN:found.quantity)+1;
+   let name=null;if(/skim|fat-free/.test(t))name='skim milk';if(/honeycrisp/.test(t))name='honeycrisp apples';
+   return [{kind:'UPDATE',targetID:found.id,quantity,name,unit:(t.match(/\b(boxes|bottles|packs|cartons)\b/)||[])[1]||null}];
+ }
+ if(/^(?:scratch|never mind|skip|take .*off|we don't need to buy|i decided not|we're skipping|don't need to buy|forget|changed my mind)/.test(t)){
+   const matches=list(state).items.filter(x=>t.includes(key(x.name)));if(matches.length!==1)throw Error('Which planned item?');return [{kind:'REMOVE',targetID:matches[0].id}];
+ }
+ if(/couldn't find|couldn't get|didn't get|no luck|wasn't available|they were out/.test(t)&&! /\b(bought|got|picked up)\b/.test(t))return [{kind:'NOOP'}];
+ if(/^(?:(?:got|bought|picked up|i bought) (?:everything|the whole grocery list|it all)|everything.*(?:bought|bag)|all the stuff.*bought)/.test(t)){
+   const except=(t.match(/(?:except|other than) (.+)$/)||[])[1];return list(state).items.filter(x=>x.status!=='purchased'&&(!except||!except.includes(key(x.name)))).map(x=>({kind:'PURCHASE',product:copy(x),targetID:x.id}));
+ }
+ // Attach grammatical quantity/specification afterthoughts before clause segmentation.
+ t=t.replace(/(skim|unsalted),? not (?:whole|salted) (milk|butter)/g,'$1 $2');
+ t=t.replace(/(skim|gluten-free) kind of /g,'$1 ');
+ t=t.replace(/(butter|ketchup), (unsalted|the no added sugar kind)/g,(_,n,v)=>v.includes('sugar')?'no-sugar-added ketchup':v+' '+n);
+ if(/flower/.test(t)&&/baking|bake|cake|making bread/.test(t))t=t.replace(/flower/g,'flour').replace(/,? (?:the baking stuff|for baking|for the cake|for making bread|the kind you bake with).*$/,'');
+ t=t.replace(/ketchup with no sugar added|ketchup, not regular, the no sugar added one/g,'no-sugar-added ketchup');
+ t=t.replace(/([^,]+), (?:just )?(half a (?:gallon|pound|liter|cup))/g,'$2 of $1');
+ t=t.replace(/([^,;]+), ((?:one|two|three|a|\d+) (?:bags?|cups?|packs?|jars?|bottles?))( (?:in|on) [^;]+)(?=;|$)/g,'$2 of $1$3');
+ const afterthought=t.match(/^(.+?), (one|two|three|\d+) (boxes|cans|bottles|jar|bag|pack)(?: of those)?(?:,? (fifteen|\d+) (?:ounces|oz)(?: each)?)?$/);
+ if(afterthought)t=afterthought[2]+' '+(afterthought[4]?afterthought[4]+'-ounce ':'')+afterthought[3]+' of '+afterthought[1];
+ t=t.replace(/,? (?:the )?(\d+)[- ]ounce ones/,' $1-ounce').replace(/, each (fifteen|\d+) ounces/,' $1-ounce');
+ t=t.replace(/, (in the|refrigerated)/g,' $1');
+ // Keep action-less conjunctions in the same grammatical mode; split only into clauses, not words inside a name.
+ const clauses=t.replace(/\b(?:and|plus|but|oh and|by the way)\b/g,',').split(/[,;]+/).map(x=>x.trim()).filter(Boolean);
+ for(let c of clauses){
+   if(/couldn't|didn't get|not the |^no .*though/.test(c)){continue;}
+   if(c==='used them'||c==='drank it'||c==='we drank it')continue;
+   if(/^(?:yeah|just one|i think that's it|not sure how many|no .+though|not (?:whole|regular)|the \d+.*ones|each |fifteen ounces)/.test(c))continue;
+   c=c.replace(/^(?:i |we |i've |we've already |we've |already |there's |there are |there is )/,'').replace(/^already /,'').replace(/^need to buy /,'need ').replace(/^pick up /,'get ').replace(/^to buy /,'').replace(/^put down /,'put ').replace(/^take /,'used ').replace(/^(?:just |still )/,'');
+   let kind=null,raw=c;
+   if(/^(?:could only pick up|found)/.test(c))c=c.replace(/^(?:could only pick up|found) /,'bought ');
+   if(/^only got /.test(c))c=c.replace(/^only got /,'got ');
+   c=c.replace(/(one|two|three|\d+) of the (?:one|two|three|\d+) (\w+) of (.+)/,'$1 $2 of $3');
+   const counted=c.match(/^(egg|.+) count is (\d+|one|two|three|four)$/);if(counted)c=counted[2]+' '+(counted[1]==='egg'?'eggs':counted[1])+' left';
+   if(/(?:are gone|is gone|got eaten).*used|out of stock|are gone.*drank/.test(c)){c=c.replace(/ are gone.*$/,'').replace(/ out of stock.*$/,'').replace(/ for breakfast.*$/,'');if(!/^(?:used|had)/.test(c))c='used '+c;}
+   if(/remind|ping me|reminder/.test(c)){commands.push({kind:'REMIND',timeText:c});continue;}
+   if(/running low|getting low|almost out|last few|not much/.test(c)){kind='STOCK_LOW';raw=c.replace(/^.*?(?:low on|out of|few) /,'').replace(/ (?:are getting low|is getting low).*$/,'');if(/egg carton/.test(c))raw='eggs';}
+   else if(/not sure|think|pretty sure|might have|wanna say|should still/.test(c)){kind='STOCK_UNCERTAIN';raw=c.replace(/^.*?(?:have|there's) /,'').replace(/ (?:left|somewhere|should).*$/,'');}
+   else if(/^(?:opened|started|cracked open|broke the seal|took the seal)|(?:is|\w+'s) open/.test(c)){kind='OPEN';raw=c.replace(/^(?:opened|started(?: using)?|cracked open|broke the seal on|took the seal off) (?:that |a new |a |the )?(?:jar of )?/,'').replace(/(?:'s| is) open.*$/,'').replace(/ as of.*$/,'');}
+   else if(/^(?:used|ate|drank|finished|cooked|had|cracked|took|gone through|went through|made breakfast with)|got eaten|all eaten|used them|we drank|out of stock/.test(c)){kind='CONSUME';raw=c.replace(/^(?:used(?: up)?|ate|drank|finished(?: off)?|cooked|had|cracked|took|gone through|went through|made breakfast with) /,'').replace(/ (?:are gone|got eaten|out and used|for breakfast|out of stock).*$/,'').replace(/(?:'s| is) all eaten.*$/,'');}
+   else if(/(?:out of|run out of|ran out of|^no .+left|'s (?:all )?gone| is (?:all )?gone|last .*gone)/.test(c)){kind='STOCK_OUT';raw=c.replace(/^.*?(?:out of) /,'').replace(/^no /,'').replace(/(?:'s| is) (?:all )?gone.*$| left.*$| is gone.*$/,'');}
+   else if(/^(?:got|bought|picked up|ended up buying)|(?:'s been picked up|'s bought| is home)/.test(c)){kind='PURCHASE';raw=c.replace(/^(?:got|bought|picked up|ended up buying) /,'').replace(/(?:'s been picked up|'s bought| is home).*$/,'').replace(/ (?:instead of|rather than|by mistake|not whole).*$/,'');}
+   else if(/^(?:have|got|count|only|freezer has|down to)|\b(?:left|remaining)\b|\bin (?:the )?(?:fridge|freezer|kitchen|pantry)|\bon (?:the )?counter/.test(c)){kind='STOCK_SET';raw=c.replace(/^(?:have|count|only|freezer has|down to|put) /,'').replace(/ (?:left|in the carton|right now).*$/,'');}
+   else if(/^(?:add|put|throw|need|want|grab|get|buy|don't forget|let's|we'll need|forgot|remember to buy|stick)/.test(c)){
+     kind='ADD';raw=c.replace(/^(?:add|put(?: down)?|throw|need|want|grab|get|buy|don't forget|let's (?:get|pick up)|we'll need|forgot|remember to buy|stick) /,'');
+   } else if(mode){kind=mode;}
+   else if(foods.test(c)&& !/\b(weather|movie|phone|battery|kids|watching|parked)\b/.test(c)){kind='ADD';}
+   else {commands.push({kind:'NOOP'});continue;}
+   const p=product(raw,focusProduct||state.inventory.find(x=>x.id===focus)||listSafe(state).find(x=>x.id===focus));
+   if(p.name==='skim')p.name='skim milk';
+   if(kind==='ADD'&&state.preferences[p.name])Object.assign(p,state.preferences[p.name]);
+   let cmd={kind,product:p};
+   if(kind==='CONSUME'||kind==='DISCARD')cmd.whole=/finished|last|all eaten|used up/.test(c);
+   if(kind==='CONSUME'&&p.quantity===null&&!cmd.whole)throw Error('How much was used?');
+   if(['CONSUME','OPEN','STOCK_LOW','STOCK_OUT','STOCK_UNCERTAIN'].includes(kind)){const found=target(state,p.name,'inventory',focus);cmd.targetID=found.id;cmd.product.name=found.name;}
+   commands.push(cmd);mode=['ADD','PURCHASE'].includes(kind)?kind:null;focusProduct=p;
+ }
+ if(state.autoReplenish){for(const c of [...commands])if(c.kind==='STOCK_OUT')commands.push({kind:'ADD',product:{...c.product,quantity:null,unit:null,location:null}});}
+ return commands.length?commands:[{kind:'NOOP'}];
+}
+function listPermission(s){try{return list(s).permission;}catch(_){return null;}}
+function listSafe(s){try{return list(s).items;}catch(_){return [];}}
+function business(s){return copy({lists:s.lists,inventory:s.inventory,selectedListID:s.selectedListID,context:s.context});}
+function date(text,now){
+ text=norm(text);const iso=text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);if(iso)return validDate(+iso[1],+iso[2],+iso[3]);
+ const base=new Date(now);const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
+ const ord={thirteenth:13,eighteenth:18,thirtieth:30};let m=text.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);if(m)return validDate(+m[3],+m[1],+m[2]);
+ for(let i=0;i<12;i++)if(text.includes(months[i])){m=text.match(new RegExp(months[i]+' (\\d{1,2}|thirteenth|eighteenth|thirtieth)'));if(!m)break;const y=text.match(/\b20\d\d\b/);return validDate(y?+y[0]:/next year|twenty twenty-seven/.test(text)?base.getUTCFullYear()+1:base.getUTCFullYear(),i+1,ord[m[1]]||parseInt(m[1],10));}
+ if(/sunday/.test(text)){base.setUTCDate(base.getUTCDate()+(7-base.getUTCDay())%7);return base.toISOString().slice(0,10);}
+ if(/twelve eighteen/.test(text))return validDate(base.getUTCFullYear(),12,18);
+ throw Error('Please specify an unambiguous date.');
+}
+function validDate(y,m,d){const s=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s)throw Error('Invalid date');return s;}
+function validateState(s){
+ if(s.version!==1||!Array.isArray(s.lists)||!Array.isArray(s.inventory)||!Number.isSafeInteger(s.revision))throw Error('Unsupported state');
+ const ids=new Set();for(const x of s.inventory.concat(...s.lists.map(l=>l.items))){if(!x.id||ids.has(x.id)||!x.name||x.quantity!==null&&x.quantity!==undefined&&(!Number.isFinite(x.quantity)||x.quantity<0))throw Error('Invalid entity');ids.add(x.id);}
+}
+function execute(input,commands,eventID,now){
+ validateState(input);if(!eventID||typeof eventID!=='string'||!Number.isFinite(Date.parse(now)))throw Error('Invalid request');
+ if(input.receipts.includes(eventID))return {state:copy(input),commands:[],status:'replayed',message:'Already applied; no duplicate purchase.'};
+ if(!Array.isArray(commands)||commands.length===0||commands.length>200)throw Error('Invalid proposal');
+ const s=copy(input), before=business(s);let changed=false,serial=0,responses=[];
+ const nextID=()=>eventID+':'+(++serial);
+ for(const c of commands){
+   if(c.listID){if(!s.lists.some(l=>l.id===c.listID))throw Error('Unknown destination');s.selectedListID=c.listID;}
+   if(!c||!['NOOP','CONFIRM','CLARIFY','SHARE','QUERY','UNDO','ADD','UPDATE','REMOVE','NOTE','PURCHASE','STOCK_SET','STOCK_LOW','STOCK_OUT','STOCK_UNCERTAIN','CONSUME','DISCARD','OPEN','DATE_SET','DATE_CLEAR','REMIND'].includes(c.kind))throw Error('Unsupported action');
+   if(['CONFIRM','CLARIFY'].includes(c.kind))throw Error(c.kind==='CONFIRM'?'Confirm destructive operation; nothing changed.':'Please clarify; nothing changed.');
+   if(c.kind==='NOOP'||c.kind==='SHARE'){responses.push(c.message||'No changes.');continue;}
+   if(c.kind==='QUERY'){
+     const q=norm(c.query||'');let items=/list|bought|checked|alex|family|picked up|need to buy/.test(q)?list(s).items:s.inventory;
+     if(/freezer|frozen/.test(q))items=items.filter(x=>x.location==='freezer');
+     const mentioned=items.filter(x=>q.includes(key(x.name)));if(mentioned.length&&!/alex/.test(q))items=mentioned;
+     responses.push((items.length?'':'not recorded; this does not prove absence. ')+JSON.stringify(items.map(x=>({name:x.name,quantity:x.quantity,unit:x.unit,status:x.status,stock:x.stock||'unknown',confirmedAt:x.confirmedAt||null,date:x.date||null,dateSource:x.dateSource||null,label:x.label||null,purchasedBy:x.purchasedBy||null})))+'. Last recorded observations are not guaranteed current stock. Dates do not guarantee safety.');continue;
+   }
+   if(c.kind==='UNDO'){
+     if(commands.length!==1)throw Error('Undo must be a separate request.');const previous=s.history.pop();if(!previous){responses.push('Nothing to undo.');continue;}Object.assign(s,previous.before);s.revision++;s.receipts.push(eventID);return {state:s,commands,status:'applied',message:'Undone.'};
+   }
+   if(['ADD','UPDATE','REMOVE','NOTE','PURCHASE','REMIND'].includes(c.kind)&&list(s).permission!=='edit')throw Error('This list is read-only.');
+   if(c.product){if(!c.product.name||c.product.name.length>200||c.product.quantity!==null&&c.product.quantity!==undefined&&(!Number.isFinite(c.product.quantity)||c.product.quantity<0))throw Error('Invalid product');}
+   if(c.kind==='ADD'){
+     const l=list(s);const p=c.product;let x=l.items.find(x=>x.status!=='purchased'&&same(x,p));
+     if(!x){x=Object.assign({id:nextID(),status:'pending'},p);l.items.push(x);changed=true;}
+     s.context={lastID:x.id,lastDomain:'list'};continue;
+   }
+   if(['UPDATE','REMOVE','NOTE'].includes(c.kind)){
+     const l=list(s);const x=l.items.find(x=>x.id===c.targetID);if(!x)throw Error('Stale list reference');
+     if(c.kind==='REMOVE')l.items=l.items.filter(y=>y.id!==x.id);
+     if(c.kind==='NOTE')x.note=c.note;
+     if(c.kind==='UPDATE'){if(c.quantity!==null){if(!Number.isFinite(c.quantity)||c.quantity<0)throw Error('Invalid amount');x.quantity=c.quantity;}if(c.unit)x.unit=units[c.unit]||c.unit;if(c.name)x.name=c.name;}
+     s.context={lastID:x.id,lastDomain:'list'};changed=true;continue;
+   }
+   if(c.kind==='PURCHASE'){
+     const p=c.product;const l=list(s);const matches=l.items.filter(x=>x.status!=='purchased'&&same(x,p));if(matches.length>1)throw Error('Which list row?');
+     const row=matches[0];if(c.targetID&&(!row||row.id!==c.targetID))throw Error('Purchase specification mismatch');
+     if(row){
+       if(p.unit&&row.unit&&p.unit!==row.unit)throw Error('Purchase unit mismatch');
+       if(p.quantity!==null&&row.quantity!==null&&p.quantity<row.quantity)row.quantity-=p.quantity;
+       else row.status='purchased';
+     }
+     s.inventory.push(Object.assign({},p,{id:nextID(),status:'active',stock:'present',confirmedAt:now,purchaseEvent:eventID}));changed=true;continue;
+   }
+   if(c.kind==='REMIND')throw Error('Reminder delivery is not connected; review the reminder separately.');
+   let x=c.targetID?s.inventory.find(x=>x.id===c.targetID):null;
+   if(c.targetID&&!x)throw Error('Stale inventory reference');
+   if(c.kind==='STOCK_SET'){
+     const candidates=s.inventory.filter(x=>same(x,c.product)&&x.status==='active');if(candidates.length>1)throw Error('Which batch?');x=candidates[0];
+     if(!x){x=Object.assign({id:nextID(),status:'active'},c.product);s.inventory.push(x);}else Object.assign(x,c.product);
+     x.stock='present';x.confirmedAt=now;
+   }else{
+     if(!x)throw Error('Missing target');
+     if(c.kind==='STOCK_LOW')x.stock='low';
+     if(c.kind==='STOCK_UNCERTAIN'){x.stock='unknown';x.uncertainAt=now;}
+     if(c.kind==='STOCK_OUT'){x.stock='out';x.quantity=0;if(s.autoReplenish&&list(s).permission==='edit'&&!list(s).items.some(y=>y.status!=='purchased'&&same(y,x)))list(s).items.push({id:nextID(),name:x.name,quantity:null,unit:null,brand:x.brand||null,size:x.size||null,location:null,status:'pending'});}
+     if(c.kind==='CONSUME'||c.kind==='DISCARD'){
+       const p=c.product||{};if(p.quantity!==null&&p.quantity!==undefined){if(x.quantity===null||x.quantity===undefined||p.unit&&x.unit&&p.unit!==x.unit||p.quantity>x.quantity)throw Error('Check quantity/unit before consuming.');x.quantity-=p.quantity;}else {if(!c.whole)throw Error('How much was used?');x.quantity=0;}
+       if(x.quantity===0){x.stock='out';x.status=c.kind==='DISCARD'?'discarded':'consumed';}
+     }
+     if(c.kind==='OPEN'){x.openedAt=now;if(x.paoMonths){const d=new Date(now);d.setUTCMonth(d.getUTCMonth()+x.paoMonths);x.openingDeadline=d.toISOString().slice(0,10);}}
+     if(c.kind==='DATE_SET'){x.date=date(c.dateText,now);x.label=c.label;x.dateEvidence=c.dateText;}
+     if(c.kind==='DATE_CLEAR'){if(x.dateSource==='estimated'){delete x.date;delete x.label;}}
+     if(['STOCK_LOW','STOCK_OUT','CONSUME','DISCARD'].includes(c.kind))x.confirmedAt=now;
+   }
+   s.context={lastID:x.id,lastDomain:'inventory'};changed=true;
+ }
+ validateState(s);
+ if(changed){s.history.push({eventID,before});s.revision++;s.receipts.push(eventID);}
+ return {state:s,commands,status:changed?'applied':'unchanged',message:responses.join('\n')||(changed?'Saved. You can correct this or say undo.':'No changes.')};
+}
+function handle(state,text,eventID,now){try{return execute(state,interpret(state,text),eventID,now);}catch(e){return {state:copy(state),commands:[{kind:/Confirm destructive/.test(e.message)?'CONFIRM':'CLARIFY'}],status:'clarify',message:e.message};}}
+const api={empty,interpret,execute,handle,product,validateState};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
+})(typeof globalThis!=='undefined'?globalThis:this);

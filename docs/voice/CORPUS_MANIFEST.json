@@ -1,0 +1,14 @@
+{
+  "development": {
+    "sha256": "f189fa5169f3214055efd8379a8ec95cedd08ef7bde7b4dd24c5b34b39a6fd5d",
+    "rows": 330
+  },
+  "regression": {
+    "sha256": "08bd70b5b6be1907e2319539057114e7d34a9bec5ea4e15269e9fa96baf4abf0",
+    "rows": 110
+  },
+  "heldout": {
+    "sha256": "029b8b42165187ef3d46dcb9964fcb79d97a643e1320aa3977542c52640ccaf3",
+    "rows": 110
+  }
+}

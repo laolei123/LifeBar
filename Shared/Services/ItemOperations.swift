@@ -417,6 +417,7 @@ final class ItemOperations {
                 sortBy: [SortDescriptor(\.sequence, order: .reverse)])
             descriptor.fetchLimit = 1
             guard let log = try context.fetch(descriptor).first else { return false }
+            if log.kind == "HouseholdV1" { return try undoHousehold(log) }
             let changes: [ItemChange]
             if log.kind == "BatchV2", let data = log.after {
                 let batch = try JSONDecoder().decode(OperationBatch.self, from: data)
@@ -465,6 +466,149 @@ final class ItemOperations {
             lhs.photoData = bytes; lhs.imageAssetID = nil; rhs.imageAssetID = nil
         }
         return lhs == rhs
+    }
+    private func householdWorkspace() throws -> HouseholdWorkspace? {
+        let rows = try context.fetch(FetchDescriptor<HouseholdWorkspace>())
+        guard rows.count <= 1 else { throw Failure.invalidState }
+        return rows.first
+    }
+    /// Accepted utterance -> pure rules -> validated snapshots -> a SINGLE SwiftData save.
+    /// Low-risk supported actions execute immediately; ambiguity/failure returns without writes.
+    func executeHousehold(text: String, requestID: UUID, at now: Date = .now) throws -> String {
+        if try hasApplied(requestID) { return "Already saved. No duplicate purchase was created." }
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: ".", with: "") == "undo" {
+            return try undo() ? "Undone." : "Nothing to undo."
+        }
+        refresh()
+        do {
+            let runtime = try HouseholdVoiceRuntime()
+            let workspace = try householdWorkspace()
+            let workspaceBefore = workspace?.payload
+            var state = try workspaceBefore.map(HouseholdVoiceRuntime.object) ?? runtime.call("empty", arguments: [])
+            let inventory = try readAll()
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            let projections: [[String: Any]] = try inventory.map { snapshot in
+                var value = try snapshot.householdData.map(HouseholdVoiceRuntime.object) ?? [:]
+                value["id"] = snapshot.id.uuidString.lowercased()
+                value["name"] = snapshot.name
+                value["status"] = snapshot.statusRaw
+                for key in ["quantity", "unit", "brand", "size", "location"] where value[key] == nil { value[key] = NSNull() }
+                if value["stock"] == nil { value["stock"] = "unknown" }
+                let record = try snapshot.makeItem().lifecycleRecord()
+                if value["date"] == nil, let date = record.dates.last, let day = date.dateOnly {
+                    value["date"] = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+                    value["label"] = date.label.rawValue
+                    value["dateSource"] = date.evidence.verification == .estimated ? "estimated" : "recorded"
+                }
+                return value
+            }
+            state["inventory"] = projections
+            let output = try runtime.call("handle", arguments: [state, text, requestID.uuidString.lowercased(), iso.string(from: now)])
+            guard let status = output["status"] as? String, let message = output["message"] as? String else { throw Failure.invalidInput }
+            if let commands = output["commands"] as? [[String: Any]], commands.count == 1, commands.first?["kind"] as? String == "UNDO" {
+                return try undo() ? "Undone." : "Nothing to undo."
+            }
+            guard status == "applied" else { return message }
+            guard var afterState = output["state"] as? [String: Any],
+                  let afterInventory = afterState["inventory"] as? [[String: Any]], afterInventory.count <= 100_000 else { throw Failure.invalidInput }
+            var changes: [ItemChange] = []
+            var remap: [String: String] = [:]
+            let beforeMap = Dictionary(uniqueKeysWithValues: inventory.map { ($0.id.uuidString.lowercased(), $0) })
+            let projectedMap = Dictionary(uniqueKeysWithValues: projections.compactMap { value -> (String, [String: Any])? in
+                guard let id = value["id"] as? String else { return nil }; return (id, value)
+            })
+            var seen = Set<String>()
+            for var value in afterInventory {
+                guard let key = value["id"] as? String, seen.insert(key).inserted,
+                      let name = value["name"] as? String, !name.isEmpty, name.count <= 200 else { throw Failure.invalidInput }
+                if let number = value["quantity"] as? NSNumber { guard number.doubleValue.isFinite, number.doubleValue >= 0 else { throw Failure.invalidInput } }
+                if let before = projectedMap[key], try HouseholdVoiceRuntime.data(before) == HouseholdVoiceRuntime.data(value) { continue }
+                let previous = beforeMap[key]
+                let id = previous?.id ?? HouseholdVoiceRuntime.stableID(key)
+                remap[key] = id.uuidString.lowercased(); value["id"] = id.uuidString.lowercased()
+                let item: TrackedItem
+                if let previous { item = try find(previous.id) }
+                else { item = TrackedItem(id: id, name: name, createdAt: now); context.insert(item) }
+                item.name = name
+                item.householdData = try HouseholdVoiceRuntime.data(value)
+                var record = try item.lifecycleRecord()
+                if let brand = value["brand"] as? String { record.product.brand = brand }
+                if let size = value["size"] as? String { record.product.size = size }
+                if let location = value["location"] as? String { record.storage.location = location }
+                if let opened = value["openedAt"] as? String, let date = iso.date(from: opened) {
+                    guard date <= now else { throw Failure.invalidInput }
+                    record.openingState = .opened
+                    record.openedAt = Sourced(value: date, evidence: Evidence(source: .user, verification: .verified, userConfirmed: true))
+                    item.isUnopened = false
+                }
+                let oldDay = projectedMap[key]?["date"] as? String
+                if let day = value["date"] as? String, day != oldDay {
+                    let parts = day.split(separator: "-").compactMap { Int($0) }
+                    guard parts.count == 3 else { throw Failure.invalidInput }
+                    let civil = CivilDate(year: parts[0], month: parts[1], day: parts[2], timeZoneID: TimeZone.current.identifier)
+                    guard civil.start() != nil else { throw Failure.invalidInput }
+                    let label = DateLabel(rawValue: value["label"] as? String ?? "") ?? .expiration
+                    record.kind = .expiry
+                    record.dates.append(LifecycleDate(label: label, dateOnly: civil,
+                        evidence: Evidence(source: .user, verification: .verified, observedText: value["dateEvidence"] as? String, userConfirmed: true)))
+                } else if oldDay != nil, value["date"] == nil {
+                    record.dates.removeAll { $0.evidence.verification == .estimated }
+                }
+                if let status = value["status"] as? String, status != item.statusRaw {
+                    guard ["active", "consumed", "discarded"].contains(status) else { throw Failure.invalidInput }
+                    item.statusRaw = status
+                    item.resolvedAt = status == "active" ? nil : now
+                    if status != "active" { item.isFrozen = false; item.frozenAt = nil }
+                }
+                guard record.revision < Int.max else { throw Failure.invalidInput }
+                record.revision += 1; record.updatedAt = now
+                try item.setLifecycleRecord(record)
+                try validate(item)
+                changes.append(ItemChange(id: id, before: previous, after: ItemSnapshot(item)))
+            }
+            // No reducer action may silently delete an existing inventory record.
+            guard Set(beforeMap.keys).isSubset(of: seen) else { throw Failure.invalidInput }
+            func replaceIDs(_ value: Any) -> Any {
+                if let text = value as? String { return remap[text] ?? text }
+                if let array = value as? [Any] { return array.map(replaceIDs) }
+                if let object = value as? [String: Any] { return object.mapValues(replaceIDs) }
+                return value
+            }
+            afterState = replaceIDs(afterState) as? [String: Any] ?? afterState
+            afterState["inventory"] = [] // canonical inventory is always read from TrackedItem, never a parallel store
+            let workspaceAfter = try HouseholdVoiceRuntime.data(afterState)
+            if let workspace { workspace.payload = workspaceAfter }
+            else { context.insert(HouseholdWorkspace(payload: workspaceAfter)) }
+            let batch = HouseholdBatchRecord(changes: changes, workspaceBefore: workspaceBefore, workspaceAfter: workspaceAfter)
+            let log = OperationLog(kind: "HouseholdV1", itemID: nil, timestamp: now, before: nil,
+                after: try JSONEncoder().encode(batch), sequence: try nextSequence())
+            log.requestID = requestID
+            context.insert(log)
+            try context.save()
+            return message
+        } catch { context.rollback(); throw error }
+    }
+    private func undoHousehold(_ log: OperationLog) throws -> Bool {
+        guard let data = log.after else { throw Failure.invalidInput }
+        let batch = try JSONDecoder().decode(HouseholdBatchRecord.self, from: data)
+        guard batch.version == 1, Set(batch.changes.map(\.id)).count == batch.changes.count,
+              batch.changes.allSatisfy({ ($0.before?.id ?? $0.id) == $0.id && ($0.after?.id ?? $0.id) == $0.id }),
+              let workspace = try householdWorkspace(), workspace.payload == batch.workspaceAfter else { throw Failure.undoConflict }
+        for change in batch.changes {
+            guard equivalent(try optionalFind(change.id).map(ItemSnapshot.init), change.after) else { throw Failure.undoConflict }
+        }
+        for change in batch.changes {
+            if let before = change.before {
+                guard let item = try optionalFind(change.id) else { throw Failure.undoConflict }
+                before.apply(to: item)
+            } else if let item = try optionalFind(change.id) { context.delete(item) }
+        }
+        if let before = batch.workspaceBefore { workspace.payload = before }
+        else { context.delete(workspace) }
+        log.undone = true // receipt remains durable; replay does not become redo
+        try context.save()
+        return true
     }
     func setFrozen(_ frozen: Bool, id: UUID, at now: Date = .now) throws { try execute(.freeze(id, frozen), at: now) }
     func open(id: UUID, at now: Date = .now) throws { try execute(.open(id), at: now) }

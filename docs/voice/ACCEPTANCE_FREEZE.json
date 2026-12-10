@@ -1,0 +1,7 @@
+{
+  "engineSHA256": "c1aeeba721cb675e45114498e2a440d71b2b72835caac01c509ecd2eec44b92b",
+  "freezeStage": "after development and regression, before heldout fixture construction",
+  "date": "2026-12-10",
+  "sourceCommit": "3217d6a817182264759d09846f69fc538b81b428",
+  "policy": "No interpreter/reducer changes after this freeze in this task; heldout is evaluated separately."
+}

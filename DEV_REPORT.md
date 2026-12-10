@@ -1,46 +1,30 @@
 # Latest development report
 
-Task: Phase 0B.1 — GitHub synchronization and shared agent collaboration.
-Date: 2026-12-07 UTC.
-Report scope: committed documentation/pre-push snapshot. Post-commit push and remote-hash verification are closing operations whose exact results and final hash are supplied in the task completion response; this report does not predeclare their success.
+Task: owner-assigned voice-first household intent engine (2026-12-10). Starting commit: 3217d6a817182264759d09846f69fc538b81b428 on feat/household-shopping-assistant; initial tree clean.
 
-## Starting state
+**Outcome: implementation candidate produced; acceptance REJECTED. The requested general voice-first assistant is not complete.** No independent approval or production readiness is claimed. New entry remains disabled by Config.householdVoiceEnabled=false. Existing lifecycle/manual/legacy voice paths remain available. No push is authorized or performed by this task.
 
-- Checkout `/workspace/LifeBar`; branch feat/household-shopping-assistant.
-- HEAD exactly bb2d00ccbd243ae34488e5fc7b71dc2cec1544d0; clean working tree.
-- Origin fetch/push URL: https://github.com/laolei123/LifeBar.git.
-- Remote preflight found main at 3f2357f16103a0afd69968089e94a0caae54214c and no existing development branch. That is a point-in-time observation, not permission to overwrite later remote work.
+## Changes
 
-## Documentation changes
+Added one shared JS offline interpreter/deterministic reducer, used by portable Node tests and an iOS JavaScriptCore adapter. Extended the existing ItemOperations transaction/Undo boundary for local shopping/context state and observed inventory metadata, with optional persisted metadata and an additive workspace entity. Added a final-transcript voice sheet behind a disabled release gate, preserved legacy review/manual/LifeBar routes, and included the JS resource in the existing XcodeGen target. No separate app/project, cloud service, model credentials or branch merge was introduced. A bounded grammar is not a completed AI service.
 
-Created AGENTS.md, CURRENT_TASK.md, PROJECT_STATUS.md, DEV_REPORT.md and REVIEW_REPORT.md at the repository root. They define persistent English-language rules, single-task execution, evidence reporting, independent acceptance and the implementation pause. They link to existing scope/architecture/migration/roadmap documents without changing those documents or application behavior. REVIEW_REPORT is an empty independent-review template; no approval is claimed.
+Created independent scenario fixtures, SQLite execution assertions, 20 portable safety/transaction tests, five unexecuted host-app XCTest methods, a hash-frozen separate heldout runner and full measurement/failure artifacts. Existing static checks now acknowledge the explicit JS resource and fifth additive entity while preserving original Phase 1 fixture/snapshot checks.
 
-## Verification evidence
+## Actual verification
 
-- Repository identity, branch, expected HEAD and initial clean status verified with Git.
-- Remote refs read using git ls-remote through the configured network proxy. No existing development branch was returned; main's hash was recorded above.
-- Executable discovery found Xcode/xcodebuild, XcodeGen, Swift and xcrun unavailable. No iOS Simulator is available in this Linux environment.
-- PASS: all five files have valid local document links, balanced fences and no trailing whitespace. Git inspection confirmed exactly those five untracked files and no changes to tracked application/planning files.
-- PASS: reviewed 13 Markdown files (eight previously unpushed planning documents and five collaboration files) for publication. Supplemental credential-pattern scanning returned no findings; content review found no credentials, household records, personal transcripts, receipt images or unrelated files. Pattern scanning alone is not proof of absence.
-- The exact staged five-file allowlist and git diff --cached --check are checked immediately before commit; their final outcomes are recorded in the completion response.
-- Planned closing commands: git commit with message `docs(workflow): establish shared agent collaboration`; git push -u origin feat/household-shopping-assistant; git ls-remote comparison against git rev-parse HEAD; final Git status/upstream check. Stop on authentication/authorization/conflict failures; do not force-push or merge.
+- JavaScript syntax and 20 portable unit tests passed with test-process isolation disabled; initial isolated runner failed in this environment.
+- Configuration/source invariants, additive-schema/snapshot contracts, existing MVP/lifecycle contracts and grammar parsing of 46 Swift files passed. Grammar parsing is not compilation.
+- Development: intent 315/330; strict product identity 317/330; quantity/unit outcome 318/330; strict final state/response 314/330; severe flags 0.
+- Regression: intent 84/110; strict identity 81/110; quantity/unit 78/110; final state/response 72/110; severe flags 0.
+- Heldout: intent 47/110; strict identity 48/110; quantity/unit 49/110; final state/response 30/110; severe flags 8. All three acceptance gates fail and exit 1.
+- 138 cases fail at least one measured dimension. Complete failures and initial/expected/actual states are retained; nothing was silently skipped.
+- No interpreter changes occurred after the heldout hash freeze. No corpus was supplied as a model prompt. Heldout fixture authoring used scenario specifications after freezing, not hidden utterances as implementation examples; this is not independent human review.
+- No Swift compilation, XCTest execution, iOS Simulator/device test, actual ASR accuracy, actual SwiftData disk migration or end-to-end cloud/service test ran. Xcode/XcodeGen/Swift/Simulator remain unavailable.
 
-## Verification levels
+Detailed definitions, timing exclusions, limitations and all cases: [test report](docs/voice/VOICE_TEST_REPORT.md), [failures](docs/voice/FAILURES.md), [architecture/reproduction notes](docs/voice/README.md). Exact final command results are recorded in docs/voice/verification.json.
 
-| Level | This task |
-| --- | --- |
-| Git/source metadata inspection | Executed; starting state and remote preflight above |
-| Documentation/static checks | PASS for structural/link/whitespace, tracked-source preservation and publication review; final staged checks in completion response |
-| Syntax parsing or compilation | Not executed |
-| Application unit tests | Not executed |
-| Simulator tests | Not executed |
-| Physical-device tests | Not executed |
-| Disk migration or live AI/service tests | Not executed |
+## Blocking findings and stop
 
-## Publication and stop condition
+Heldout reveals compound-name/quantity, pronoun, stock-movement, plan-vs-purchase and unsupported-action errors, including unintended inventory writes. Reminders, real sharing, a reliable general AI adapter and complete contextual semantics are absent. New schema/content and common Undo adapters require Mac compilation, migration/reopen/rollback and real-device tests. The entry flag does not remove the additive schema change; this entire branch must not be shipped until that gate passes.
 
-Only the five new collaboration files belong in this task's commit. The authorized first push also publishes the existing Phase 0B planning commit and its baseline ancestry; review that newly published documentation as well. No provider credentials, household records, transcripts, receipt images or unrelated workspace files belong in these documents.
-
-Development branch URL: https://github.com/laolei123/LifeBar/tree/feat/household-shopping-assistant
-
-Independent acceptance remains pending even if synchronization succeeds. All implementation stays paused. Phase 0C and Phase 1 are not started. See PROJECT_STATUS.md for blockers and CURRENT_TASK.md for the explicit stop condition.
+Keep this candidate disabled. Do not claim task acceptance, start unrelated work, push or deploy. REVIEW_REPORT.md remains reserved for independent review. Future implementation tuning requires fresh blind acceptance data after these now-known heldout failures, plus an approved next assignment.

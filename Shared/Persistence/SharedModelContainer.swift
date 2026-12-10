@@ -13,7 +13,7 @@ import OSLog
 @MainActor
 enum SharedModelContainer {
 
-    static let schema = Schema([TrackedItem.self, OperationLog.self, ItemImageAsset.self, LifecycleHistoryEvent.self])
+    static let schema = Schema([TrackedItem.self, OperationLog.self, ItemImageAsset.self, LifecycleHistoryEvent.self, HouseholdWorkspace.self])
     static let storeName = "LifeBar"
 
     /// Main app only. No cross-process writes are enabled in Phase 1.5.

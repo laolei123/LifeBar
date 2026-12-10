@@ -24,6 +24,8 @@ final class TrackedItem {
     var name: String = ""
     var lifecycleData: Data?
     var imageAssetID: String?
+    /// Optional observed stock/identity metadata; never changes original lifecycle evidence.
+    var householdData: Data?
     var categoryRaw: String = ItemCategory.food.rawValue
     /// Icon key ("vegetable", "air_filter", …) or a raw SF Symbol name.
     /// Resolve with `IconCatalog.symbolName(for:category:)`.

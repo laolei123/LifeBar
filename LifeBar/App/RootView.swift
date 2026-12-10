@@ -9,6 +9,7 @@ struct RootView: View {
     @State private var themes = ThemeManager()
     @State private var editor: EditorSession?
     @State private var commandSheet = false
+    @State private var lifecycleCommandSheet = false
     @State private var error: String?
     @State private var notice: String?
     @State private var feedback = 0
@@ -25,7 +26,8 @@ struct RootView: View {
                         Button("Save", action: saveName)
                             .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                    Button("Say or type a quick update", systemImage: "mic") { commandSheet = true }
+                    Button(Config.householdVoiceEnabled ? "Talk to your household assistant" : "Say or type a quick update", systemImage: "mic") { commandSheet = true }
+                    if Config.householdVoiceEnabled { Button("Review lifecycle commands") { lifecycleCommandSheet = true } }
                     Button("Add with a date") { prepareEditor(nil) }
                 } footer: { Text("A name is enough. Everything else can wait.") }
                 if items.isEmpty {
@@ -88,9 +90,12 @@ struct RootView: View {
             }
             .sensoryFeedback(.success, trigger: feedback)
             .sheet(isPresented: $commandSheet) {
-                QuickCommandSheet { notice = "Changes saved. Undo is available." }
-                    .tint(accent).fontDesign(themes.selected == .pixel ? .monospaced : .default)
+                Group {
+                    if Config.householdVoiceEnabled { HouseholdVoiceSheet { notice = "Household update handled." } }
+                    else { QuickCommandSheet { notice = "Changes saved. Undo is available." } }
+                }.tint(accent).fontDesign(themes.selected == .pixel ? .monospaced : .default)
             }
+            .sheet(isPresented: $lifecycleCommandSheet) { QuickCommandSheet { notice = "Changes saved. Undo is available." } }
             .sheet(item: $editor) { session in
                 ManualItemEditor(draft: session.draft, isNew: session.isNew) { draft in
                     let snapshot = try draft.snapshot()

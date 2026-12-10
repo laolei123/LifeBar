@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-10",
+  "checks": [
+    {
+      "command": "node --check Shared/Voice/HouseholdVoice.js",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "node --test --test-isolation=none tests/voice/engine.test.cjs",
+      "exitCode": 0,
+      "stdout": "\u2714 a purchase plan never manufactures stock (11.561021ms)\n\u2714 unknown quantities stay unknown (3.543851ms)\n\u2714 specifications and brands never auto-merge (1.245815ms)\n\u2714 partial purchase leaves remainder pending (0.842331ms)\n\u2714 purchase specification mismatch cannot resolve another variant (1.038873ms)\n\u2714 replay remains idempotent after undo and relaunch serialization (2.119322ms)\n\u2714 different event IDs are distinct legitimate purchases (0.47059ms)\n\u2714 quantity overdraw blocks entire mixed batch (3.270159ms)\n\u2714 unknown and incompatible quantities cannot be subtracted (0.66688ms)\n\u2714 unquantified use is not silently all of stock (0.840037ms)\n\u2714 low stock does not mean zero stock (0.356526ms)\n\u2714 permission failures rollback every operation (0.24788ms)\n\u2714 multiple batches require clarification rather than arbitrary consumption (0.922795ms)\n\u2714 conversation correction updates last list item without duplicate (0.876897ms)\n\u2714 read-only query cannot refresh stale inventory confirmation (1.094952ms)\n\u2714 negation and hypothetical conversation do not add (0.331306ms)\n\u2714 unsupported operation rejects without partial writes (0.285959ms)\n\u2714 negative, nonfinite and duplicate IDs rejected (0.458033ms)\n\u2714 date changes do not assert a current stock measurement (1.297819ms)\n\u2714 raw provider data cannot mutate supplied state by reference (0.158644ms)\n\u2139 tests 20\n\u2139 suites 0\n\u2139 pass 20\n\u2139 fail 0\n\u2139 cancelled 0\n\u2139 skipped 0\n\u2139 todo 0\n\u2139 duration_ms 55.70346\n",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scripts/static_audit.py",
+      "exitCode": 0,
+      "stdout": "PASS: YAML, target/source/scheme references, entitlements, schema inventory; 46 Swift files, 134 XCTest methods.\nSwift syntax, type checking, SwiftData macros, builds and XCTest execution: NOT VERIFIED.\n",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scripts/check_phase15_contracts.py",
+      "exitCode": 0,
+      "stdout": "PASS: Phase 1 fixture fields, additive persisted columns, snapshot parity, 5-model additive schema, preset/date/query safeguards, configuration and unsafe-cast scan.\nThese are source assertions, not Swift behavior tests or proof of migration correctness.\n",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scripts/check_mvp_contracts.py",
+      "exitCode": 0,
+      "stdout": "PASS: two active time engines; retired input commands blocked; permission keys; no duplicate top-level types (103 declarations).\nSwift SDK/concurrency/SwiftData behavior and device performance remain unverified.\n",
+      "stderr": ""
+    },
+    {
+      "command": "python3 scripts/check_swift_syntax.py",
+      "exitCode": 0,
+      "stdout": "PASS: Swift grammar parser accepted 46 files. SDK types and macros NOT VERIFIED.\n",
+      "stderr": ""
+    },
+    {
+      "command": "git diff --check",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "command": "git diff --cached --check",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "corpusAcceptance": {
+    "development": {
+      "exitCode": 1
+    },
+    "regression": {
+      "exitCode": 1
+    },
+    "heldout": {
+      "exitCode": 1
+    }
+  },
+  "notExecuted": [
+    "Swift compilation",
+    "Swift XCTest",
+    "iOS Simulator",
+    "physical device",
+    "SwiftData on-disk migration",
+    "ASR accuracy",
+    "live AI providers"
+  ],
+  "corpusCommands": [
+    {
+      "command": "node scripts/voice/evaluate.cjs development",
+      "exitCode": 1
+    },
+    {
+      "command": "node scripts/voice/evaluate.cjs regression",
+      "exitCode": 1
+    },
+    {
+      "command": "node scripts/voice/accept-heldout.cjs",
+      "exitCode": 1
+    }
+  ]
+}

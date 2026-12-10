@@ -15,7 +15,9 @@ for name, target in spec['targets'].items():
     bundle = target['settings']['base']['PRODUCT_BUNDLE_IDENTIFIER']
     assert bundle == 'com.leisir.lifebar' or bundle.startswith('com.leisir.lifebar.')
     for source in target['sources']:
-        assert (root / source['path']).is_dir(), (name, source)
+        assert (root / source['path']).exists(), (name, source)
+        if (root / source['path']).is_file():
+            assert source.get('buildPhase') == 'resources' and (root / source['path']).suffix == '.js'
     for dependency in target.get('dependencies', []):
         assert dependency['target'] in spec['targets']
     if 'entitlements' in target:

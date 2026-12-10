@@ -11,6 +11,7 @@ private final class SpeechBuffer: @unchecked Sendable {
 @Observable
 final class SpeechController {
     var isRecording = false
+    var finalTranscript: String?
     var message: String?
     @ObservationIgnored private let engine = AVAudioEngine()
     @ObservationIgnored private var recognition: SFSpeechRecognitionTask?
@@ -20,6 +21,7 @@ final class SpeechController {
     @ObservationIgnored private var sessionID: UUID?
     func start(update: @escaping @MainActor @Sendable (String) -> Void) async {
         guard !isRecording, !starting else { return }
+        finalTranscript = nil
         starting = true; let token = UUID(); sessionID = token
         defer { starting = false }
         let authorization = await withCheckedContinuation { continuation in
@@ -48,9 +50,10 @@ final class SpeechController {
                 let text = result?.bestTranscription.formattedString
                 let finished = result?.isFinal == true || error != nil
                 let errorMessage = error?.localizedDescription
+                let isFinal = result?.isFinal == true && error == nil
                 Task { @MainActor in
                     guard self?.sessionID == token else { return }
-                    if let text { update(text) }
+                    if let text { update(text); if isFinal { self?.finalTranscript = text } }
                     if finished { self?.stop(); self?.message = errorMessage }
                 }
             }

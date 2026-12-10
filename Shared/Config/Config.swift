@@ -10,6 +10,9 @@ import CoreGraphics
 
 enum Config {
 
+    /// Release gate: enable only after corpus acceptance AND Mac/SwiftData/device validation.
+    static let householdVoiceEnabled = false
+
     // MARK: App Group (SwiftData store + shared UserDefaults for App ⇄ Widget)
     static let appGroupID = "group.com.leisir.lifebar"
 
