@@ -32,13 +32,20 @@ targets:
       - path: Shared/Voice/VoicePlanV2.js
         buildPhase: resources
     info:
+      path: LifeBar/Info.plist
       properties:
         LSSupportsOpeningDocumentsInPlace: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.leisir.lifebar
+            CFBundleURLSchemes: [lifebar]
         CFBundleDocumentTypes:
           - CFBundleTypeName: Household import
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.plain-text, public.comma-separated-values-text, public.image, com.adobe.pdf]
+    dependencies:
+      - target: LifeBarWidget
+        embed: true
     entitlements:
       path: LifeBar/LifeBar.entitlements
       properties:
@@ -63,6 +70,28 @@ targets:
           APP_ATTEST_ENVIRONMENT: development
         Release:
           APP_ATTEST_ENVIRONMENT: production
+
+  LifeBarWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: LifeBarWidget
+      - path: Shared/WidgetBridge
+    info:
+      path: LifeBarWidget/Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: LifeBarWidget/LifeBarWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.leisir.lifebar]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.leisir.lifebar.widget
+        APPLICATION_EXTENSION_API_ONLY: YES
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
 
   LifeBarTests:
     type: bundle.unit-test

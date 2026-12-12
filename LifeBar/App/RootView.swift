@@ -4,6 +4,7 @@ import SwiftData
 @MainActor
 struct RootView: View {
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @Query(filter: TrackedItem.activePredicate, sort: \TrackedItem.name) private var items: [TrackedItem]
     @Query private var householdWorkspaces: [HouseholdWorkspace]
     @State private var name = ""
@@ -36,6 +37,7 @@ struct RootView: View {
                     if Config.householdVoiceEnabled { Button("Review lifecycle commands") { lifecycleCommandSheet = true } }
                     Button("Import photo, receipt or text", systemImage: "camera") { incomingFile = nil; importPresented = true }
                     NavigationLink("Purchase history and recorded spending") { PurchaseHistoryView() }
+                    NavigationLink("Reminder settings") { ReminderSettingsView() }
                     Button("Add with a date") { prepareEditor(nil) }
                 } footer: { Text("A name is enough. Everything else can wait.") }
                 if items.isEmpty, shopping?.rows.isEmpty ?? true, shopping?.purchases.isEmpty ?? true {
@@ -44,6 +46,8 @@ struct RootView: View {
                 }
                 if let list = shopping {
                     Section(list.title) {
+                        NavigationLink("Share, download or print") { ListSharingView(listID: list.id) }
+                        NavigationLink("Shopping suggestions") { ShoppingSuggestionsView() }
                         ForEach(list.rows) { row in
                             HStack {
                                 Button { householdEditor = HouseholdEntryDraft(list: list, row: row) } label: {
@@ -163,7 +167,13 @@ struct RootView: View {
                 }
             }
             .sensoryFeedback(.success, trigger: feedback)
-            .onOpenURL { url in incomingFile = url; importPresented = true }
+            .onOpenURL { url in
+                if url.isFileURL { incomingFile = url; importPresented = true }
+                else if url.scheme == "lifebar", url.host == "item", let id = UUID(uuidString: url.lastPathComponent), let item = items.first(where: { $0.id == id }) { prepareEditor(ItemSnapshot(item)) }
+            }
+            .task { await refreshSystemSurfaces() }
+            .onChange(of: surfaceFingerprint) { _, _ in Task { await refreshSystemSurfaces() } }
+            .onChange(of: scenePhase) { _, value in if value == .active { Task { await refreshSystemSurfaces() } } }
             .sheet(isPresented: $importPresented) { CaptureImportView(incomingURL: incomingFile) }
             .sheet(isPresented: $commandSheet) {
                 Group {
@@ -190,6 +200,11 @@ struct RootView: View {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "Your items are preserved. Try again.") }
         }
+    }
+    private var surfaceFingerprint: String { themes.selected.rawValue + items.map { $0.id.uuidString + $0.name + ($0.lifecycleData?.base64EncodedString() ?? "") + $0.statusRaw }.joined(separator: "|") }
+    private func refreshSystemSurfaces() async {
+        do { try await SystemSurfaces.shared.refresh(items: items.map(ItemSnapshot.init), theme: themes.selected.rawValue) }
+        catch { /* Core saved data remains usable if optional system surfaces are unavailable. */ }
     }
     private func matchesLocation(_ item: TrackedItem) -> Bool {
         guard !locationFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }

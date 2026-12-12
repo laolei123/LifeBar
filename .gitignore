@@ -32,3 +32,7 @@ docs/voice/v2/runs/*-usage.json
 docs/voice/mvp/api-results.json
 docs/voice/mvp/api-failures.json
 docs/voice/mvp/api-usage.json
+
+# XcodeGen writes these from project.yml.
+LifeBar/Info.plist
+LifeBarWidget/Info.plist
