@@ -1,16 +1,16 @@
-# Public synchronization scope — awaiting owner confirmation
+# Public synchronization scope — owner confirmed
 
-Prepared: 2026-12-12 UTC. Repository https://github.com/laolei123/LifeBar is PUBLIC (GitHub metadata verified). Target is only feat/household-shopping-assistant. No push has happened during this task.
+Prepared: 2026-12-12 UTC. Repository https://github.com/laolei123/LifeBar is PUBLIC (GitHub metadata verified). Target is only feat/household-shopping-assistant. This is the pre-push scope/approval record. Actual push and final remote equality are verified after this commit and reported in the completion reply.
 
-Inspected local source HEAD: `10f7f748792037f829b64b878bb1e12c4574efdc`. Fresh remote development HEAD: `3217d6a817182264759d09846f69fc538b81b428`. Three implementation/tooling commits are ahead with no divergence; one documentation-only synchronization commit is being prepared. Pushing the candidate publishes its reachable history, not merely the newest documentation diff. Never silently remove old commits, change author identities or rewrite history to avoid this decision.
+Inspected local source HEAD: `10f7f748792037f829b64b878bb1e12c4574efdc`. Fresh remote development HEAD: `3217d6a817182264759d09846f69fc538b81b428`. Three implementation/tooling commits and the synchronization-preparation documentation commit cb9406961dfb776efbf6e8cbc50b80f37b198601 are ahead with no divergence. The owner confirmed this 104-path candidate on 2026-12-12. This further documentation-only approval record changes no product source or public path scope. Pushing the candidate publishes its reachable history, not merely the newest documentation diff. Never silently remove old commits, change author identities or rewrite history to avoid this decision.
 
-## Concrete content requiring public-scope confirmation
+## Concrete content confirmed for publication
 
 1. iOS/native and portable voice/execution source, additive data/Undo adapters and project configuration.
 2. Cloudflare Worker, Gemini/OpenAI request/provider implementations, prompts, validation, request-authentication/quota/receipt logic and tests. These files contain no detected production credential but still disclose product implementation.
-3. Original attached synthetic 550 utterances reproduced in historical V1 result artifacts, their expected/actual synthetic states and failures; exposed old heldout is not blind. Also the 300 new agent-authored instructions and handwritten fixtures. Original raw ZIP/JSONL files are not tracked, but their content is substantially represented in the results. Public redistribution is an owner decision.
+3. Original attached synthetic 550 utterances reproduced in historical V1 result artifacts, their expected/actual synthetic states and failures; exposed old heldout is not blind. Also the 300 new agent-authored instructions and handwritten fixtures. Original raw ZIP/JSONL files are not tracked, but their content is substantially represented in the results. Public redistribution of these artifacts is included in the owner's confirmation.
 4. Product scope, architecture, migration/roadmap, audit/planning, model/cost limitations and candid failed acceptance reports.
-5. Existing Git author/committer name and email. The identity is the same TEAM BreZen/brezenlife.com identity already in reachable history; no metadata rewriting was performed. Confirm publication of this metadata along with source.
+5. Existing Git author/committer name and email. The identity is the same TEAM BreZen/brezenlife.com identity already in reachable history; no metadata rewriting was performed. The owner confirmed publication of this metadata along with source.
 
 No personal household data was identified in the synthetic fixtures/results. Pattern review cannot determine planned-commercial confidentiality, dataset redistribution rights or all privacy risks. No license/public-release assumption is made from the repository being public.
 
@@ -135,6 +135,6 @@ worker/wrangler.toml
 
 ## Decision and post-approval procedure
 
-Owner confirmation: **PENDING**. Successful tests/scan and repository push permission do not substitute for this requested confirmation. Confirm the full manifest including source, prompts, corpus-derived results, tests, plans and Git metadata, or identify exclusions before publication. Do not start a push while this decision is pending.
+Owner confirmation: **CONFIRMED on 2026-12-12**, explicitly in response to the concrete candidate/manifest approval request. Approval covers the full manifest including source, prompts, corpus-derived results, tests, plans and existing Git author metadata. The same approval permits this documentation-only confirmation record. No additional product development or release acceptance is implied. Do not request the same confirmation again.
 
-Once approved and findings resolved: verify a freshly fetched remote head remains an ancestor of the final local candidate, use a normal push to origin HEAD:refs/heads/feat/household-shopping-assistant, and compare git ls-remote / freshly fetched origin with git rev-parse HEAD. Record the verified final GitHub SHA in the completion reply. No main push, forced update, merge, branch deletion, deployment or additional development.
+With approval recorded and findings resolved: verify a freshly fetched remote head remains an ancestor of the final local candidate, use a normal push to origin HEAD:refs/heads/feat/household-shopping-assistant, and compare git ls-remote / freshly fetched origin with git rev-parse HEAD. Record the verified final GitHub SHA in the completion reply. No main push, forced update, merge, branch deletion, deployment or additional development.

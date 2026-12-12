@@ -1,6 +1,6 @@
 # Project status
 
-Updated: 2026-12-12 UTC. **Development candidate prepared; public synchronization pending the owner's confirmation of the concrete scope. No release acceptance. Voice entry disabled.**
+Updated: 2026-12-12 UTC. **Public scope CONFIRMED by the owner; documentation prepared for normal development-branch push and SHA read-back. This is a pre-push snapshot, not release acceptance. Voice entry disabled.**
 
 ## Exact repository state inspected
 
@@ -9,7 +9,7 @@ Updated: 2026-12-12 UTC. **Development candidate prepared; public synchronizatio
 - Latest implementation/test-preparation commit inspected: `10f7f748792037f829b64b878bb1e12c4574efdc` — test(voice): prepare budgeted MVP model comparison.
 - Freshly fetched remote branch: `3217d6a817182264759d09846f69fc538b81b428`. Before this documentation task the local branch was ahead 3, behind 0, with a clean working tree. No divergence.
 - This report is prepared before its documentation commit. The report/synchronization candidate is the commit containing this file; resolve its exact SHA with `git log -1 --format=%H -- PROJECT_STATUS.md DEV_REPORT.md`. The final GitHub SHA cannot be claimed until the push succeeds and is independently read back.
-- GitHub metadata confirms PUBLIC visibility. Public-scope approval is outstanding; no push, main merge, force push or branch deletion has occurred in this task. The already-public remote SHA above is not the latest local candidate.
+- GitHub metadata confirms PUBLIC visibility. The owner explicitly approved the complete 104-path manifest and existing Git author metadata on 2026-12-12 for candidate `cb9406961dfb776efbf6e8cbc50b80f37b198601`. A fresh fetch still shows ahead 4 / behind 0 and a clean tree before this approval-record edit; normal fast-forward push is authorized. This documentation-only approval record adds one commit. No main merge, force push or branch deletion is authorized. This is a pre-push snapshot; the final completion reply records actual remote/local equality.
 
 ## Progress and actual functionality
 
@@ -61,6 +61,6 @@ Gemini/OpenAI real semantic calls: **0**. Keys and explicit candidate model IDs 
 
 Xcode/xcodebuild, XcodeGen, Swift compiler and xcrun/iOS Simulator are unavailable. Mac/iPhone, backed-up migration stores, live server/App Attest/verifier configuration and StoreKit sandbox validation remain required. Independent corpus annotation review and fresh acceptance after model/prompt/logic freeze remain pending. Expiration per purchase batch and automatically updating expiration/replacement-cycle LifeBars remain mandatory first-release features.
 
-Immediate synchronization gate: confirm the [public scope and historical artifacts](docs/workflow/PUBLICATION_REVIEW.md), then perform a normal development-branch push and compare GitHub/local final SHA. The pattern/metadata scan found no high-confidence secret, but cannot authorize publication or guarantee absence of all sensitive content.
+Immediate synchronization action: the [public scope and historical artifacts](docs/workflow/PUBLICATION_REVIEW.md) are owner-confirmed; perform a normal development-branch push and compare GitHub/local final SHA. Scope approval does not imply product or release acceptance. The pattern/metadata scan found no high-confidence secret, but cannot authorize publication or guarantee absence of all sensitive content.
 
 Next development task, after explicit acceptance: securely configure Gemini/OpenAI keys, discover compatible accessible candidates and verify rates; run the existing paired 300-case command within the SAME USD 10 total ledger. Fix measured semantic/matching/execution failures before dependent V1 work. Use [bounded MVP tasks](docs/voice/mvp/MVP_DELIVERY_PLAN.md), [scope](docs/refactor/PRODUCT_SCOPE.md), [migration plan](docs/refactor/DATA_MIGRATION_PLAN.md); no new architecture is introduced here. [REVIEW_REPORT.md](REVIEW_REPORT.md) remains reserved for independent acceptance.
