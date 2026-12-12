@@ -51,3 +51,40 @@ test('list checkmarks are independent from purchases and shared sync preserves o
 test('list creation, selection and reversible archive preserve independent purchase history',()=>{let s=exec(v.empty(),[{kind:'PURCHASE',product:p('milk')}],'buy').state;s=exec(s,[{kind:'CREATE_LIST',name:'Costco'}],'create').state;const id=s.selectedListID;a.equal(s.purchases.length,1);s=exec(s,[{kind:'ARCHIVE_LIST',listID:id}],'archive').state;a.ok(s.lists.find(x=>x.id===id).archived);a.equal(s.purchases.length,1);s=run(s,'undo','undo-archive').state;a.equal(s.selectedListID,id);a.ok(!s.lists.find(x=>x.id===id).archived);});
 test('date-only purchase evidence stays in its recorded month across US timezones',()=>{const s=exec(v.empty(),[{kind:'PURCHASE',product:p('milk'),currency:'USD',totalMinor:250,purchasedAt:'2026-12-01'}],'buy').state;a.equal(v.purchaseSummary(s,'2026-12','America/Los_Angeles').totals.USD,250);a.deepEqual(v.purchaseSummary(s,'2026-11','America/Los_Angeles').totals,{});});
 test('reinterpreting an already imported receipt cannot add new guessed source lines',()=>{const c={kind:'PURCHASE',product:p('milk'),sourceKind:'receipt',sourceID:'same-image',sourceLineID:'0:0'};const s=exec(v.empty(),[c],'first').state;a.throws(()=>exec(s,[{...c,sourceLineID:'ai:0'}],'new-parse'),/already has imported/);a.equal(s.purchases.length,1);});
+
+test('purchase header total counts once without inventing or allocating item prices',()=>{
+ const s=exec(v.empty(),[{kind:'RECORD_TRANSACTION',merchant:'Warehouse',currency:'USD',totalMinor:8500,purchasedAt:'2026-12-05'},{kind:'PURCHASE',product:p('milk'),currency:'USD',totalMinor:500},{kind:'PURCHASE',product:p('soap')}],'header').state;
+ a.equal(s.transactions.length,1);a.equal(s.purchases.length,2);a.equal(s.purchases[1].totalMinor,null);a.equal(s.purchases[0].transactionID,s.transactions[0].id);a.equal(v.purchaseSummary(s,'2026-12','UTC').totals.USD,8500);a.equal(s.inventory.length,0);
+});
+test('total-only purchase, correction, replay and Undo preserve unknown facts',()=>{
+ let s=exec(v.empty(),[{kind:'RECORD_TRANSACTION',currency:'USD',totalMinor:8500}],'total-only').state;const id=s.transactions[0].id;a.equal(s.transactions[0].purchasedAt,null);a.deepEqual(v.purchaseSummary(s,'2026-12').totals,{});
+ s=exec(s,[{kind:'EDIT_TRANSACTION',targetID:id,purchasedAt:'2026-12-05',totalMinor:8000}],'fix').state;a.equal(v.purchaseSummary(s,'2026-12').totals.USD,8000);
+ const undone=run(s,'undo','undo-fix').state;a.equal(undone.transactions[0].totalMinor,8500);a.equal(undone.transactions[0].purchasedAt,null);a.deepEqual(exec(undone,[{kind:'RECORD_TRANSACTION',currency:'USD',totalMinor:8500}],'total-only').state,undone);
+});
+test('receipt enrichment needs explicit same-purchase choice and never doubles a voice total',()=>{
+ const c={kind:'RECORD_TRANSACTION',merchant:'Warehouse',currency:'USD',totalMinor:8500,purchasedAt:'2026-12-05'};
+ const s=exec(v.empty(),[{...c,sourceKind:'voice'}],'voice').state,id=s.transactions[0].id;
+ a.equal(v.transactionCandidates(s,c).rows.length,1);a.throws(()=>exec(s,[{...c,targetID:id,sourceKind:'receipt',sourceID:'receipt'}]),/Confirm linking/);
+ const r=exec(s,[{...c,targetID:id,confirmed:true,sourceKind:'receipt',sourceID:'receipt'},{kind:'PURCHASE',product:p('milk'),sourceKind:'receipt',sourceID:'receipt',sourceLineID:'0:0'}],'receipt').state;
+ a.equal(r.transactions.length,1);a.equal(r.purchases[0].transactionID,id);a.equal(v.purchaseSummary(r,'2026-12').totals.USD,8500);a.equal(r.transactions[0].mergedEvidence[0].sourceID,'receipt');a.deepEqual(run(r,'undo','undo-enrich').state.transactions,s.transactions);
+});
+test('distinct same-day purchases remain separate and only explicit merge removes a duplicate total',()=>{
+ const c={kind:'RECORD_TRANSACTION',merchant:'Shop',currency:'USD',totalMinor:500,purchasedAt:'2026-12-05'};let s=exec(v.empty(),[c],'one').state;s=exec(s,[c],'two').state;a.equal(v.purchaseSummary(s,'2026-12').totals.USD,1000);const ids=s.transactions.map(x=>x.id);
+ a.throws(()=>exec(s,[{kind:'MERGE_TRANSACTION',targetID:ids[0],sourceID:ids[1]}]));s=exec(s,[{kind:'MERGE_TRANSACTION',targetID:ids[0],sourceID:ids[1],confirmed:true}],'same').state;a.equal(v.purchaseSummary(s,'2026-12').totals.USD,500);a.equal(s.transactions[0].mergedEvidence.length,1);
+});
+test('unknown header total counts only known item amounts and marks coverage partial, currencies stay separate',()=>{
+ let s=exec(v.empty(),[{kind:'RECORD_TRANSACTION',purchasedAt:'2026-12-05',currency:'USD'},{kind:'PURCHASE',product:p('milk'),currency:'USD',totalMinor:250},{kind:'PURCHASE',product:p('eggs')}],'partial').state;
+ s=exec(s,[{kind:'RECORD_TRANSACTION',purchasedAt:'2026-12-05',currency:'EUR',totalMinor:100}],'eur').state;const x=v.purchaseSummary(s,'2026-12','America/Los_Angeles');a.deepEqual(x.totals,{USD:250,EUR:100});a.equal(x.partial[0].knownLines,1);a.equal(x.partial[0].itemCount,2);
+});
+test('purchase header and item deletion is confirmed, atomic and undoable without touching stock',()=>{
+ const s=exec(v.empty(),[{kind:'RECORD_TRANSACTION',currency:'USD',totalMinor:300,purchasedAt:'2026-12-05'},{kind:'PURCHASE',product:p('milk')}],'buy').state;const id=s.transactions[0].id;
+ a.throws(()=>exec(s,[{kind:'REMOVE_TRANSACTION',targetID:id}]));const r=exec(s,[{kind:'REMOVE_TRANSACTION',targetID:id,confirmed:true}],'delete').state;a.equal(r.purchases.length,0);a.equal(r.transactions.length,0);a.deepEqual(run(r,'undo','restore').state.purchases,s.purchases);
+});
+test('header permissions, invalid totals and mixed-batch failures roll back all domains',()=>{
+ const s=v.empty();s.lists[0].permission='read';a.throws(()=>exec(s,[{kind:'RECORD_TRANSACTION',currency:'USD',totalMinor:100}]));
+ for(const totalMinor of [-1,1.2,Infinity])a.throws(()=>exec(v.empty(),[{kind:'RECORD_TRANSACTION',currency:'USD',totalMinor}]));
+ const fresh=v.empty();a.throws(()=>exec(fresh,[{kind:'RECORD_TRANSACTION',currency:'USD',totalMinor:100},{kind:'CONSUME',targetID:'absent',whole:true}]));a.equal(fresh.transactions,undefined);
+});
+test('legacy workspace gets additive header history without touching old item amounts',()=>{
+ const s=exec(v.empty(),[{kind:'PURCHASE',product:p('milk'),currency:'USD',totalMinor:200,purchasedAt:'2026-12-05'}],'legacy').state;const old=JSON.parse(JSON.stringify(s));const r=exec(s,[{kind:'RECORD_TRANSACTION',currency:'USD',totalMinor:500,purchasedAt:'2026-12-05'}],'new').state;a.equal(v.purchaseSummary(r,'2026-12').totals.USD,700);a.deepEqual(r.purchases,old.purchases);a.deepEqual(run(r,'undo','undo-new').state.purchases,old.purchases);
+});

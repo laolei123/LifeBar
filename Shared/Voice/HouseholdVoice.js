@@ -150,7 +150,7 @@ function interpret(state,text) {
 }
 function listPermission(s){try{return list(s).permission;}catch(_){return null;}}
 function listSafe(s){try{return list(s).items;}catch(_){return [];}}
-function business(s){return copy({lists:s.lists,inventory:s.inventory,purchases:s.purchases||[],dismissedSuggestions:s.dismissedSuggestions||[],selectedListID:s.selectedListID,context:s.context});}
+function business(s){return copy({lists:s.lists,inventory:s.inventory,purchases:s.purchases||[],transactions:s.transactions||[],dismissedSuggestions:s.dismissedSuggestions||[],selectedListID:s.selectedListID,context:s.context});}
 function date(text,now){
  text=norm(text);const iso=text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);if(iso)return validDate(+iso[1],+iso[2],+iso[3]);
  const base=new Date(now);const months=['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -163,8 +163,9 @@ function date(text,now){
 function validDate(y,m,d){const s=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;if(new Date(s+'T00:00:00Z').toISOString().slice(0,10)!==s)throw Error('Invalid date');return s;}
 function validateState(s){
  if(s.version!==1||!Array.isArray(s.lists)||!Array.isArray(s.inventory)||!Number.isSafeInteger(s.revision))throw Error('Unsupported state');
+ if(s.transactions!==undefined&&!Array.isArray(s.transactions))throw Error('Invalid transaction history');
  if(s.purchases!==undefined&&!Array.isArray(s.purchases))throw Error('Invalid purchase history');
- const ids=new Set();for(const x of s.inventory.concat(...s.lists.map(l=>l.items),s.purchases||[])){if(!x.id||ids.has(x.id)||!x.name||x.quantity!==null&&x.quantity!==undefined&&(!Number.isFinite(x.quantity)||x.quantity<0))throw Error('Invalid entity');ids.add(x.id);}
+ const ids=new Set();for(const x of s.inventory.concat(...s.lists.map(l=>l.items),s.purchases||[],s.transactions||[])){if(!x.id||ids.has(x.id)||!x.name||x.quantity!==null&&x.quantity!==undefined&&(!Number.isFinite(x.quantity)||x.quantity<0))throw Error('Invalid entity');ids.add(x.id);}
 }
 function sharedList(state,listID){
  const l=state.lists.find(x=>x.id===listID);if(!l)throw Error('List missing');
@@ -248,18 +249,25 @@ function purchaseFields(command,previous={}) {
  if(out.sourceID!==null&&(typeof out.sourceID!=='string'||out.sourceID.length>200))throw Error('Invalid source identifier');
  return out;
 }
+function transactionCandidates(state,facts){
+ const sameDay=(a,b)=>a&&b&&a.slice(0,10)===b.slice(0,10);
+ return {rows:(state.transactions||[]).filter(x=>x.merchant&&facts.merchant&&key(x.merchant)===key(facts.merchant)&&sameDay(x.purchasedAt,facts.purchasedAt)&&(!x.currency||!facts.currency||x.currency===facts.currency)&&(!Number.isSafeInteger(x.totalMinor)||!Number.isSafeInteger(facts.totalMinor)||x.totalMinor===facts.totalMinor)).slice(-5).reverse().map(copy)};
+}
 function purchaseSummary(state,period,timeZone='UTC') {
  if(!/^\d{4}(?:-\d{2})?$/.test(period))throw Error('Choose a month or year');
  const format=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
- const totals={},included=[],excluded=[];
- for(const x of state.purchases||[]){
+ const totals={},included=[],excluded=[],partial=[];
+ const transactions=state.transactions||[];
+ const records=transactions.map(t=>{const lines=(state.purchases||[]).filter(x=>x.transactionID===t.id);if(t.totalMinor==null){partial.push({id:t.id,reason:'Purchase total unknown; only known line amounts can be counted',knownLines:lines.filter(x=>x.totalMinor!=null).length,itemCount:lines.length});}return t;});
+ for(const x of state.purchases||[]){const parent=transactions.find(t=>t.id===x.transactionID);if(parent&&parent.totalMinor!=null)continue;records.push({...x,purchasedAt:x.purchasedAt??parent?.purchasedAt??null});}
+ for(const x of records){
   if(!x.purchasedAt){excluded.push({id:x.id,reason:'Purchase date unknown'});continue;}
   const parts=format.formatToParts(new Date(x.purchasedAt));const day=/^\d{4}-\d{2}-\d{2}$/.test(x.purchasedAt)?x.purchasedAt.slice(0,7):parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value;
   if(!day.startsWith(period))continue;
   if(!Number.isSafeInteger(x.totalMinor)||!x.currency){excluded.push({id:x.id,reason:'Recorded amount or currency unknown'});continue;}
   const next=(totals[x.currency]||0)+x.totalMinor;if(!Number.isSafeInteger(next))throw Error('Recorded totals exceed supported range');totals[x.currency]=next;included.push(x.id);
  }
- return {period,timeZone,totals,included,excluded};
+ return {period,timeZone,totals,included,excluded,partial};
 }
 function priceComparisons(state,targetID){
  const x=(state.purchases||[]).find(x=>x.id===targetID);if(!x)throw Error('Purchase missing');
@@ -272,7 +280,7 @@ function duplicatePurchases(state){
  for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
   const a=items[i],b=items[j];if(key(a.name)!==key(b.name))continue;
   if(['brand','size','unit','currency'].some(k=>a[k]!=null&&b[k]!=null&&String(a[k]).trim().toLowerCase()!==String(b[k]).trim().toLowerCase()))continue;
-  if(a.sourceID&&a.sourceID===b.sourceID||a.sourceKind!==b.sourceKind&&a.purchasedAt&&b.purchasedAt&&a.purchasedAt.slice(0,10)===b.purchasedAt.slice(0,10)&&a.merchant&&a.merchant===b.merchant&&a.totalMinor!=null&&a.totalMinor===b.totalMinor) pairs.push({keepID:a.id,duplicateID:b.id});
+  if(a.sourceID&&a.sourceID===b.sourceID&&a.sourceLineID===b.sourceLineID||a.sourceKind!==b.sourceKind&&a.purchasedAt&&b.purchasedAt&&a.purchasedAt.slice(0,10)===b.purchasedAt.slice(0,10)&&a.merchant&&a.merchant===b.merchant&&a.totalMinor!=null&&a.totalMinor===b.totalMinor) pairs.push({keepID:a.id,duplicateID:b.id});
   if(pairs.length>=30)return {pairs};
  }
  return {pairs};
@@ -284,14 +292,14 @@ function execute(input,commands,eventID,now){
  if(commands.filter(c=>c?.kind==='REMOVE').length>1)throw Error('Batch removal requires explicit user confirmation');
  const purchaseKeys=new Set();for(const c of commands.filter(c=>c?.kind==='PURCHASE')){const p=c.product;if(!p)throw Error('Product required');const k=c.sourceKind==='receipt'&&typeof c.sourceLineID==='string'?JSON.stringify([c.sourceID,c.sourceLineID]):JSON.stringify([c.listID||input.selectedListID,key(p.name),p.brand??null,p.size??null,p.unit??null]);if(purchaseKeys.has(k))throw Error('Duplicate purchase in one operation');purchaseKeys.add(k);}
  const priorSources=new Map(),stack=[...(input.purchases||[])];while(stack.length){const x=stack.pop();if(x.sourceKind==='receipt'&&x.sourceID){if(!priorSources.has(x.sourceID))priorSources.set(x.sourceID,new Set());priorSources.get(x.sourceID).add(x.sourceLineID);}stack.push(...(x.mergedEvidence||[]));}for(const c of commands)if(c.kind==='PURCHASE'&&c.sourceKind==='receipt'&&priorSources.has(c.sourceID)&&!priorSources.get(c.sourceID).has(String(c.sourceLineID)))throw Error('This receipt already has imported records. Edit those records instead of importing it again.');
- const s=copy(input), before=business(s);let changed=false,serial=0,responses=[];
+ const s=copy(input), before=business(s);let changed=false,serial=0,responses=[],activeTransactionID=null;
  const nextID=()=>eventID+':'+(++serial);
  for(const c of commands){
    if(c.listID){if(!s.lists.some(l=>l.id===c.listID))throw Error('Unknown destination');s.selectedListID=c.listID;}
-   if(!c||!['NOOP','CONFIRM','CLARIFY','SHARE','QUERY','UNDO','ADD','UPDATE','REMOVE','NOTE','REPLACE','EDIT','MERGE_PURCHASE','EDIT_STOCK','DISMISS_SUGGESTION','CHECK_LIST','UNCHECK_LIST','SYNC_LIST','CREATE_LIST','SELECT_LIST','RENAME_LIST','ARCHIVE_LIST','UNARCHIVE_LIST','PURCHASE','STOCK_SET','STOCK_LOW','STOCK_OUT','STOCK_UNCERTAIN','CONSUME','DISCARD','OPEN','DATE_SET','DATE_CLEAR','STOCK_MOVE','SUGGEST','REMIND'].includes(c.kind))throw Error('Unsupported action');
+   if(!c||!['NOOP','CONFIRM','CLARIFY','SHARE','QUERY','UNDO','ADD','UPDATE','REMOVE','NOTE','REPLACE','EDIT','RECORD_TRANSACTION','EDIT_TRANSACTION','REMOVE_TRANSACTION','MERGE_TRANSACTION','MERGE_PURCHASE','EDIT_STOCK','DISMISS_SUGGESTION','CHECK_LIST','UNCHECK_LIST','SYNC_LIST','CREATE_LIST','SELECT_LIST','RENAME_LIST','ARCHIVE_LIST','UNARCHIVE_LIST','PURCHASE','STOCK_SET','STOCK_LOW','STOCK_OUT','STOCK_UNCERTAIN','CONSUME','DISCARD','OPEN','DATE_SET','DATE_CLEAR','STOCK_MOVE','SUGGEST','REMIND'].includes(c.kind))throw Error('Unsupported action');
    if(['CONFIRM','CLARIFY'].includes(c.kind))throw Error(c.kind==='CONFIRM'?'Confirm destructive operation; nothing changed.':'Please clarify; nothing changed.');
    if(c.kind==='NOOP'||c.kind==='SHARE'){responses.push(c.message||'No changes.');continue;}
-   if(c.structured&&(c.kind==='QUERY'||c.kind==='SUGGEST')){const all=s.inventory.concat(...s.lists.map(l=>l.items),s.purchases||[]);const rows=(c.queryIDs||[]).map(id=>{const x=all.find(x=>x.id===id);if(!x)throw Error('Stale query reference');return x;});responses.push(rows.length?rows.map(x=>[x.name,x.quantity===null?'quantity unknown':x.quantity,x.unit||'',x.quantityVerification||x.stock||x.status,x.purchasedBy?'purchased by '+x.purchasedBy:'',x.purchasedAt?'purchased '+x.purchasedAt:x.confirmedAt?'last confirmed '+x.confirmedAt:'confirmation unknown',x.date?x.date+' '+(x.dateSource||'recorded'):''].filter(Boolean).join(' — ')).join('\n'):'No matching record in the supplied context; absence is unconfirmed.');continue;}
+   if(c.structured&&(c.kind==='QUERY'||c.kind==='SUGGEST')){const all=s.inventory.concat(...s.lists.map(l=>l.items),s.purchases||[],s.transactions||[]);const rows=(c.queryIDs||[]).map(id=>{const x=all.find(x=>x.id===id);if(!x)throw Error('Stale query reference');return x;});responses.push(rows.length?rows.map(x=>[x.name,x.quantity===null?'quantity unknown':x.quantity,x.unit||'',x.quantityVerification||x.stock||x.status,x.purchasedBy?'purchased by '+x.purchasedBy:'',x.purchasedAt?'purchased '+x.purchasedAt:x.confirmedAt?'last confirmed '+x.confirmedAt:'confirmation unknown',x.date?x.date+' '+(x.dateSource||'recorded'):''].filter(Boolean).join(' — ')).join('\n'):'No matching record in the supplied context; absence is unconfirmed.');continue;}
    if(c.kind==='QUERY'){
      const q=norm(c.query||'');let items=/list|bought|checked|alex|family|picked up|need to buy/.test(q)?list(s).items:s.inventory;
      if(/freezer|frozen/.test(q))items=items.filter(x=>x.location==='freezer');
@@ -301,16 +309,45 @@ function execute(input,commands,eventID,now){
    if(c.kind==='UNDO'){
      if(commands.length!==1)throw Error('Undo must be a separate request.');const previous=s.history.pop();if(!previous){responses.push('Nothing to undo.');continue;}Object.assign(s,previous.before);s.revision++;s.receipts.push(eventID);return {state:s,commands,status:'applied',message:'Undone.'};
    }
+   const transaction=(s.transactions||[]).find(x=>x.id===c.targetID);
    const purchase=(s.purchases||[]).find(x=>x.id===c.targetID);
-   if(['ADD','UPDATE','REPLACE','EDIT','REMOVE','NOTE','PURCHASE','MERGE_PURCHASE','REMIND'].includes(c.kind)&&(!purchase?list(s).permission!=='edit':s.lists.find(l=>l.id===purchase.listID)?.permission!=='edit'))throw Error('This list is read-only.');
+   if(['ADD','UPDATE','REPLACE','EDIT','REMOVE','NOTE','PURCHASE','RECORD_TRANSACTION','EDIT_TRANSACTION','REMOVE_TRANSACTION','MERGE_TRANSACTION','MERGE_PURCHASE','REMIND'].includes(c.kind)&&(!(purchase||transaction)?list(s).permission!=='edit':s.lists.find(l=>l.id===(purchase||transaction).listID)?.permission!=='edit'))throw Error('This list is read-only.');
    if(c.product){if(!c.product.name||c.product.name.length>200||c.product.quantity!==null&&c.product.quantity!==undefined&&(!Number.isFinite(c.product.quantity)||c.product.quantity<0))throw Error('Invalid product');}
    if(['ARCHIVE_LIST','UNARCHIVE_LIST'].includes(c.kind)){const l=list(s);if(l.permission!=='edit')throw Error('List is read-only');l.archived=c.kind==='ARCHIVE_LIST';if(l.archived){let next=s.lists.find(x=>!x.archived);if(!next){next={id:nextID(),name:'Shopping list '+(s.lists.length+1),permission:'edit',items:[]};s.lists.push(next);}s.selectedListID=next.id;}s.context={};changed=true;continue;}
    if(c.kind==='CREATE_LIST'){if(typeof c.name!=='string'||!c.name.trim()||c.name.length>200||s.lists.some(l=>l.name.toLowerCase()===c.name.trim().toLowerCase()))throw Error('Choose a distinct list name');const l={id:nextID(),name:c.name.trim(),permission:'edit',items:[]};s.lists.push(l);s.selectedListID=l.id;s.context={};changed=true;continue;}
    if(c.kind==='SELECT_LIST'){list(s);s.context={};changed=true;continue;}
    if(c.kind==='RENAME_LIST'){const l=list(s);if(l.permission!=='edit'||typeof c.name!=='string'||!c.name.trim()||c.name.length>200||s.lists.some(x=>x.id!==l.id&&x.name.toLowerCase()===c.name.trim().toLowerCase()))throw Error('Choose an editable list and distinct name');l.name=c.name.trim();changed=true;continue;}
    if(['CHECK_LIST','UNCHECK_LIST'].includes(c.kind)){const l=list(s),x=l.items.find(x=>x.id===c.targetID);if(l.permission!=='edit'||!x||x.status==='purchased')throw Error('Choose a pending or checked list item');x.status=c.kind==='CHECK_LIST'?'checked':'pending';s.context={lastID:x.id,lastDomain:'list'};changed=true;continue;}
-   if(c.kind==='SYNC_LIST'){const l=list(s);if(l.permission!=='edit'||!Array.isArray(c.items)||c.items.length>200||typeof c.title!=='string'||!c.title.trim()||c.title.length>200)throw Error('Invalid shared list');const ids=new Set(s.inventory.concat(s.purchases||[]).map(x=>x.id));for(const other of s.lists)if(other.id!==l.id)for(const x of other.items)ids.add(x.id);const preserved=l.items.filter(x=>x.status==='purchased');for(const x of preserved)ids.add(x.id);for(const x of c.items){if(!x||typeof x.id!=='string'||!x.id||x.id.length>200||ids.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>200||x.quantity!==null&&(!Number.isFinite(x.quantity)||x.quantity<0)||typeof x.checked!=='boolean')throw Error('Invalid shared item');ids.add(x.id);for(const k of ['brand','size','unit','location'])if(x[k]!==null&&(typeof x[k]!=='string'||x[k].length>200))throw Error('Invalid shared metadata');}l.name=c.title;l.items=preserved.concat(c.items.map(x=>({...l.items.find(old=>old.id===x.id),id:x.id,name:x.name,brand:x.brand,size:x.size,quantity:x.quantity,unit:x.unit,location:x.location,status:x.checked?'checked':'pending'})));s.context={};changed=true;continue;}
+   if(c.kind==='SYNC_LIST'){const l=list(s);if(l.permission!=='edit'||!Array.isArray(c.items)||c.items.length>200||typeof c.title!=='string'||!c.title.trim()||c.title.length>200)throw Error('Invalid shared list');const ids=new Set(s.inventory.concat(s.purchases||[],s.transactions||[]).map(x=>x.id));for(const other of s.lists)if(other.id!==l.id)for(const x of other.items)ids.add(x.id);const preserved=l.items.filter(x=>x.status==='purchased');for(const x of preserved)ids.add(x.id);for(const x of c.items){if(!x||typeof x.id!=='string'||!x.id||x.id.length>200||ids.has(x.id)||typeof x.name!=='string'||!x.name.trim()||x.name.length>200||x.quantity!==null&&(!Number.isFinite(x.quantity)||x.quantity<0)||typeof x.checked!=='boolean')throw Error('Invalid shared item');ids.add(x.id);for(const k of ['brand','size','unit','location'])if(x[k]!==null&&(typeof x[k]!=='string'||x[k].length>200))throw Error('Invalid shared metadata');}l.name=c.title;l.items=preserved.concat(c.items.map(x=>({...l.items.find(old=>old.id===x.id),id:x.id,name:x.name,brand:x.brand,size:x.size,quantity:x.quantity,unit:x.unit,location:x.location,status:x.checked?'checked':'pending'})));s.context={};changed=true;continue;}
    if(c.kind==='DISMISS_SUGGESTION'){if(typeof c.key!=='string'||c.key.length>1000)throw Error('Suggestion key required');if(!s.dismissedSuggestions)s.dismissedSuggestions=[];if(!s.dismissedSuggestions.includes(c.key)){s.dismissedSuggestions.push(c.key);changed=true;}continue;}
+   if(['RECORD_TRANSACTION','EDIT_TRANSACTION','REMOVE_TRANSACTION','MERGE_TRANSACTION'].includes(c.kind)||transaction&&['UPDATE','REMOVE'].includes(c.kind)){
+     if(c.kind==='REMOVE_TRANSACTION'||c.kind==='REMOVE'){
+       if(!transaction)throw Error('Purchase not found');const lines=(s.purchases||[]).filter(x=>x.transactionID===transaction.id);
+       if(lines.length&&c.confirmed!==true)throw Error('Confirm deleting this purchase and its items in the purchase editor');
+       s.transactions=s.transactions.filter(x=>x.id!==transaction.id);s.purchases=(s.purchases||[]).filter(x=>x.transactionID!==transaction.id);s.context={};changed=true;continue;
+     }
+     if(c.kind==='MERGE_TRANSACTION'){
+       const other=(s.transactions||[]).find(x=>x.id===c.sourceID);
+       if(!transaction||!other||other.id===transaction.id||c.confirmed!==true||s.lists.find(l=>l.id===other.listID)?.permission!=='edit')throw Error('Choose and confirm two purchases');
+       for(const k of ['currency','totalMinor'])if(transaction[k]!=null&&other[k]!=null&&transaction[k]!==other[k])throw Error('Recorded totals differ; edit the purchase first');
+       transaction.mergedEvidence=[...(transaction.mergedEvidence||[]),copy(other)];
+       for(const k of ['merchant','currency','totalMinor','purchasedAt','subtotalMinor','discountMinor','taxMinor'])if(transaction[k]==null&&other[k]!=null)transaction[k]=other[k];
+       for(const x of s.purchases||[])if(x.transactionID===other.id)x.transactionID=transaction.id;
+       s.transactions=s.transactions.filter(x=>x.id!==other.id);s.context={lastID:transaction.id,lastDomain:'transaction'};changed=true;continue;
+     }
+     if((c.targetID||c.kind==='EDIT_TRANSACTION')&&!transaction)throw Error('Purchase not found');
+     if(c.kind==='RECORD_TRANSACTION'&&transaction&&c.confirmed!==true)throw Error('Confirm linking this receipt to the previous purchase');
+     if(c.sourceKind==='receipt'&&c.sourceID&&!transaction){const existing=(s.transactions||[]).find(x=>x.sourceID===c.sourceID||(x.mergedEvidence||[]).some(y=>y.sourceID===c.sourceID));if(existing){activeTransactionID=existing.id;responses.push('Receipt already recorded; no duplicate total.');continue;}}
+     const fields=purchaseFields(c,transaction||{});
+     const purchasedAt='purchasedAt'in c?c.purchasedAt:transaction?.purchasedAt??null;
+     if(purchasedAt!==null&&!validPurchaseDate(purchasedAt,now,c.timeZone||'UTC'))throw Error('Invalid purchase date');
+     for(const k of ['subtotalMinor','discountMinor','taxMinor']){const n=k in c?c[k]:transaction?.[k]??null;if(n!==null&&(!Number.isSafeInteger(n)||n<0||n>1000000000000))throw Error('Invalid printed receipt amount');fields[k]=n;}
+     let t=transaction;
+     if(c.kind==='RECORD_TRANSACTION'&&t){for(const k of ['currency','totalMinor'])if(t[k]!=null&&fields[k]!=null&&t[k]!==fields[k])throw Error('Recorded totals differ; edit the purchase first');t.mergedEvidence=[...(t.mergedEvidence||[]),{...copy(fields),purchasedAt}];for(const [k,v]of Object.entries(fields))if(t[k]==null&&v!=null)t[k]=v;if(t.purchasedAt==null)t.purchasedAt=purchasedAt;}
+     else if(t){Object.assign(t,fields,{purchasedAt});}
+     else {t={...fields,id:nextID(),name:fields.merchant||'Purchase',listID:list(s).id,recordedAt:now,purchasedAt,status:'recorded',purchaseEvent:eventID};if(!s.transactions)s.transactions=[];s.transactions.push(t);}
+     t.name=t.merchant||'Purchase';activeTransactionID=t.id;s.context={lastID:t.id,lastDomain:'transaction'};changed=true;continue;
+   }
    if(c.kind==='MERGE_PURCHASE'){
      const other=(s.purchases||[]).find(x=>x.id===c.sourceID);
      if(!purchase||!other||purchase.id===other.id||c.confirmed!==true||s.lists.find(l=>l.id===other.listID)?.permission!=='edit')throw Error('Choose two purchases and confirm which record to keep');
@@ -356,7 +393,11 @@ function execute(input,commands,eventID,now){
      }
      if(p.quantity===0)throw Error('Purchase quantity must be positive or unknown');
      if(c.purchasedAt!==undefined&&c.purchasedAt!==null&&!validPurchaseDate(c.purchasedAt,now,c.timeZone||'UTC'))throw Error('Invalid purchase date');
-     const record=Object.assign({},p,purchaseFields(c),{id:nextID(),status:'recorded',recordedAt:now,purchasedAt:c.purchasedAt??null,purchaseEvent:eventID,listID:l.id,listItemID:row?.id||null});
+     const parent=(s.transactions||[]).find(t=>t.id===activeTransactionID);
+     const record=Object.assign({},p,purchaseFields(c),{transactionID:parent?.id??null,id:nextID(),status:'recorded',recordedAt:now,purchasedAt:c.purchasedAt??parent?.purchasedAt??null,purchaseEvent:eventID,listID:l.id,listItemID:row?.id||null});
+     if(parent&&parent.listID!==l.id)throw Error('Purchase items must belong to their transaction list');
+     if(parent&&record.currency&&parent.currency&&record.currency!==parent.currency)throw Error('Item currency differs from purchase total');
+     if(parent){if(record.merchant==null)record.merchant=parent.merchant;if(record.currency==null)record.currency=parent.currency;}
      if(!s.purchases)s.purchases=[];s.purchases.push(record);s.context={lastID:record.id,lastDomain:'purchase'};changed=true;continue;
    }
    if(c.kind==='REMIND')throw Error('Reminder delivery is not connected; review the reminder separately.');
@@ -390,5 +431,5 @@ function execute(input,commands,eventID,now){
  return {state:s,commands,status:changed?'applied':'unchanged',message:responses.join('\n')||(changed?'Saved. You can correct this or say undo.':'No changes.')};
 }
 function handle(state,text,eventID,now){try{return execute(state,interpret(state,text),eventID,now);}catch(e){return {state:copy(state),commands:[{kind:/Confirm destructive/.test(e.message)?'CONFIRM':'CLARIFY'}],status:'clarify',message:e.message};}}
-const api={empty,interpret,execute,handle,product,validateState,purchaseSummary,priceComparisons,duplicatePurchases,importRows,exportList,suggestions,sharedList};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
+const api={empty,interpret,execute,handle,product,validateState,purchaseSummary,transactionCandidates,priceComparisons,duplicatePurchases,importRows,exportList,suggestions,sharedList};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -17,6 +17,7 @@ struct HouseholdVoiceSheet: View {
     @State private var pending: Task<Void, Never>?
     @State private var results: [VoiceResultRow] = []
     @State private var editor: HouseholdEntryDraft?
+    @State private var transactionEditor: RecordedTransactionDraft?
     @State private var tracking: VoiceTrackingEdit?
     let applied: @MainActor () -> Void
     private var operations: ItemOperations { ItemOperations(container: context.container) }
@@ -86,6 +87,11 @@ struct HouseholdVoiceSheet: View {
                     reloadResults(); applied()
                 }
             }
+            .sheet(item: $transactionEditor) { draft in
+                PurchaseTransactionEditor(draft: draft) { updated in
+                    response = try operations.executeHousehold(text: "", requestID: updated.id, commands: [updated.command()], expectedRevision: updated.revision); reloadResults(); applied()
+                }
+            }
             .sheet(item: $tracking) { session in
                 ManualItemEditor(draft: session.draft, isNew: false) { draft in
                     try MVPItemService(container: context.container).update(draft.snapshot()); reloadResults(); applied()
@@ -125,7 +131,10 @@ struct HouseholdVoiceSheet: View {
             let state = try operations.householdState()
             var selected = state; if let listID = row.data["listID"] as? String { selected["selectedListID"] = listID }
             guard let list = ShoppingListProjection.read(try HouseholdVoiceRuntime.data(selected)) else { throw ItemOperations.Failure.invalidInput }
-            if row.domain == "inventory" {
+            if row.domain == "transaction" {
+                guard let current = (state["transactions"] as? [[String: Any]])?.first(where: { $0["id"] as? String == row.id }), let id = current["listID"] as? String, let revision = state["revision"] as? Int else { throw ItemOperations.Failure.invalidInput }
+                transactionEditor = RecordedTransactionDraft(listID: id, revision: revision, record: current)
+            } else if row.domain == "inventory" {
                 guard let item = try operations.execute(.query).first(where: { $0.id.uuidString.lowercased() == row.id }) else { throw ItemOperations.Failure.invalidInput }
                 editor = try HouseholdEntryDraft(inventory: item, list: list)
             } else {
@@ -142,6 +151,9 @@ struct HouseholdVoiceSheet: View {
     }
     private func remove(_ row: VoiceResultRow) {
         do {
+            if row.domain == "transaction" {
+                response = "Delete a purchase and its items from Purchases, where you can review the whole change first."; return
+            }
             if row.domain == "inventory" { guard let id = UUID(uuidString: row.id) else { throw ItemOperations.Failure.invalidInput }; _ = try operations.execute(.discard(id)) }
             else { let state = try operations.householdState(); _ = try operations.executeHousehold(text: "", requestID: UUID(), commands: [["kind": "REMOVE", "targetID": row.id, "listID": row.data["listID"] ?? NSNull()]], expectedRevision: state["revision"] as? Int) }
             results.removeAll { $0.id == row.id }; response = "Removed. Undo is available."; applied()
@@ -153,17 +165,18 @@ private struct VoiceTrackingEdit: Identifiable { let id = UUID(); let draft: Man
 private struct VoiceResultRow: Identifiable {
     let id: String; let domain: String; let data: [String: Any]
     var name: String { data["name"] as? String ?? "Record" }
-    var domainTitle: String { domain == "purchase" ? "Purchase history" : domain == "inventory" ? "Last recorded at home" : "Shopping list" }
+    var domainTitle: String { ["purchase", "transaction"].contains(domain) ? "Purchase history" : domain == "inventory" ? "Last recorded at home" : "Shopping list" }
     var detail: String {
         var parts = [String]()
         if let amount = data["quantity"] as? NSNumber { parts.append(amount.stringValue) }
         for key in ["unit", "brand", "size", "location", "purchasedAt", "date"] { if let value = data[key] as? String, !value.isEmpty { parts.append(value) } }
+        if let amount = data["totalMinor"] as? NSNumber, let currency = data["currency"] as? String { parts.append(RecordedMoney.display(amount.int64Value, currency: currency)) }
         if domain == "inventory" { parts.append((data["confirmedAt"] as? String).map { "Last confirmed \($0)" } ?? "Current stock unconfirmed") }
         return parts.joined(separator: " · ")
     }
     static func read(_ state: [String: Any]) -> [VoiceResultRow] {
         var rows = [VoiceResultRow]()
-        for (domain, values) in [("inventory", state["inventory"] as? [[String: Any]] ?? []), ("purchase", state["purchases"] as? [[String: Any]] ?? [])] {
+        for (domain, values) in [("inventory", state["inventory"] as? [[String: Any]] ?? []), ("purchase", state["purchases"] as? [[String: Any]] ?? []), ("transaction", state["transactions"] as? [[String: Any]] ?? [])] {
             for x in values { if let id = x["id"] as? String { rows.append(VoiceResultRow(id: id, domain: domain, data: x)) } }
         }
         for list in state["lists"] as? [[String: Any]] ?? [] {

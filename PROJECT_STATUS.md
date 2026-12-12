@@ -25,7 +25,7 @@ Stages already verified on GitHub: 0a0cdd3 (purchase/stock/reporting), 2def66f (
 
 ## Release blockers / next
 
-- Real semantic calls **0**: configure secure Gemini/OpenAI secrets, accessible candidates/current rates and run the existing paired test under confirmed free-only limits (USD 0 incremental paid budget). No mock accuracy or winner.
+- Real semantic calls **0**: configure secure Gemini/OpenAI secrets and establish exact no-charge project/model eligibility before any inference; do not run the historical paid paired runner (USD 0 incremental paid budget). No mock accuracy or winner.
 - Owner has no Mac; environment lacks Swift/Xcode/XcodeGen/Simulator. Compilation, Swift XCTest, backed-up disk migration/reopen, physical voice/OCR, widgets/notifications and subscription sandbox remain mandatory.
 - Online shipping needs deployed Worker bindings plus a trusted App Attest/StoreKit verifier and secure app-proxy credential provisioning. No insecure bypass or pretend working service.
 - Owner must supply actual Apple team/App Store product/pricing/trial/legal settings and service/account access before release. No fee/deployment/account purchase was incurred or authorized by source completion.
@@ -34,6 +34,6 @@ Stages already verified on GitHub: 0a0cdd3 (purchase/stock/reporting), 2def66f (
 ## Optimization progress
 
 - P0 navigation/results: source integrated; default shopping, separate stock/history, global input, secondary settings, native direct result correction and retry protection. Checked-row duplication fixed. Dynamic Type/VoiceOver/dark-mode/one-handed behavior uses native controls but still requires device validation.
-- Pending: independent transaction header totals, targeted receipt page replacement/printed-total review, ordinary automatic web-list publish/refresh and deployment/native acceptance.
+- Purchase totals: source-integrated optional transaction headers, grouped native editing, total-only structured plans, no header/line double counting, partial coverage and explicit link/merge primitives; 213 local tests pass. Pending: receipt metadata/page replacement/reconciliation UI, automatic web-list sync and live/native acceptance.
 - Current optimization checks: 45 portable core tests and static/schema/Swift grammar pass. Historical 203-test delivery baseline above is not a claim that all were rerun for this UI stage. One new XCTest written, not run.
 - Provider inference calls remain 0. No-charge project/model eligibility must be explicitly established before any inference; earlier USD 10 allowance is superseded. No deployed service or native runtime acceptance.

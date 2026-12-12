@@ -174,3 +174,43 @@ enum RecordedPurchaseDate {
         let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "yyyy-MM-dd"; return formatter.string(from: date)
     }
 }
+
+/// Additive workspace purchase header, independent of item prices, inventory and tracking.
+struct RecordedTransactionDraft: Identifiable {
+    let id = UUID()
+    let targetID: String?
+    let listID: String
+    let revision: Int
+    var merchant: String
+    var currency: String
+    var total: String
+    var hasDate: Bool
+    var date: Date
+    var originalDate: String?
+    var subtotal: String
+    var discount: String
+    var tax: String
+    init(listID: String, revision: Int, record: [String: Any]? = nil) {
+        targetID = record?["id"] as? String; self.listID = listID; self.revision = revision
+        merchant = record?["merchant"] as? String ?? ""; currency = record?["currency"] as? String ?? "USD"
+        total = RecordedMoney.editable((record?["totalMinor"] as? NSNumber)?.int64Value, currency: currency)
+        subtotal = RecordedMoney.editable((record?["subtotalMinor"] as? NSNumber)?.int64Value, currency: currency)
+        discount = RecordedMoney.editable((record?["discountMinor"] as? NSNumber)?.int64Value, currency: currency)
+        tax = RecordedMoney.editable((record?["taxMinor"] as? NSNumber)?.int64Value, currency: currency)
+        originalDate = record?["purchasedAt"] as? String
+        let parsed = originalDate.flatMap(RecordedPurchaseDate.parse); hasDate = parsed != nil; date = parsed ?? .now
+    }
+    func command() throws -> [String: Any] {
+        let amount = try RecordedMoney.parse(total, currency: currency)
+        let store = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
+        var command: [String: Any] = ["kind": targetID == nil ? "RECORD_TRANSACTION" : "EDIT_TRANSACTION", "listID": listID,
+            "targetID": targetID.map { $0 as Any } ?? NSNull(), "merchant": store.isEmpty ? NSNull() : store as Any,
+            "currency": currency, "totalMinor": amount.map { $0 as Any } ?? NSNull(),
+            "purchasedAt": hasDate ? (originalDate.flatMap(RecordedPurchaseDate.parse) == date ? (originalDate ?? RecordedPurchaseDate.civil(date)) : RecordedPurchaseDate.civil(date)) as Any : NSNull(),
+            "subtotalMinor": try RecordedMoney.parse(subtotal, currency: currency).map { $0 as Any } ?? NSNull(),
+            "discountMinor": try RecordedMoney.parse(discount, currency: currency).map { $0 as Any } ?? NSNull(),
+            "taxMinor": try RecordedMoney.parse(tax, currency: currency).map { $0 as Any } ?? NSNull(),
+            "timeZone": TimeZone.current.identifier]
+        if targetID == nil { command["sourceKind"] = "manual" }; return command
+    }
+}
