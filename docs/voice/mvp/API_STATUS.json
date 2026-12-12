@@ -1,0 +1,15 @@
+{
+  "status": "BLOCKED",
+  "providerHTTPAttempts": 0,
+  "requestedCasesPerModel": 300,
+  "totalBudgetUSD": 10,
+  "accuracy": null,
+  "costUSD": null,
+  "blockers": [
+    "GEMINI_API_KEY absent",
+    "OPENAI_API_KEY absent",
+    "VOICE_GEMINI_MODEL absent",
+    "VOICE_OPENAI_MODEL absent",
+    "Operator-verified current --pricing JSON required"
+  ]
+}

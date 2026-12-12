@@ -1,6 +1,6 @@
 # Implementation roadmap
 
-Proposed tasks only; **none started**. Begin only after explicit approval beyond Phase 0. Tasks 00A–00C resolve evidence gaps before feature development. Each subsequent task belongs on a new isolated branch with a small reviewable diff; do not merge preserved feature branches wholesale. A failing baseline becomes its own scoped fix, not permission for broad refactoring.
+Historical Phase 0 task decomposition; its original **none started** statement is not current implementation status. The owner assigned Voice V1/V2 and then MVP-first work. Current authority/status is CURRENT_TASK.md and PROJECT_STATUS.md. The smaller [MVP delivery sequence](../voice/mvp/MVP_DELIVERY_PLAN.md) governs the latest assignment; do not automatically execute this whole historical roadmap. Tasks 00A–00C resolve evidence gaps before feature development. Each subsequent task belongs on a new isolated branch with a small reviewable diff; do not merge preserved feature branches wholesale. A failing baseline becomes its own scoped fix, not permission for broad refactoring.
 
 ## Phase 0B clarification — mandatory release requirements
 
@@ -127,7 +127,7 @@ The first release must preserve expiration tracking per individual purchase batc
 - **Required implementation/work:** Atomically confirm selected rows, create batch links and receipts; flag likely duplicate independent captures for review.
 - **Acceptance criteria:** Same request creates once even after crash/Undo; different legitimate purchases stay separate; nil dates/amounts allowed.
 - **Required tests:** Concurrent/replayed confirmation, duplicate receipt+voice, distinct same-day purchases, rollback and linked Undo.
-- **Explicit exclusions:** No placing orders, price comparisons, budgets or automatic expiry invention.
+- **Explicit exclusions:** No placing orders, budgets or automatic expiry invention. Strict same-product/specification historical recorded-price comparison is now approved in MVP task M10; this older task does not implement it.
 
 ## 02E — Add deterministic replenishment suggestions
 
