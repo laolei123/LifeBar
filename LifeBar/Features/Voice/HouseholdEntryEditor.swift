@@ -1,0 +1,38 @@
+import SwiftUI
+
+@MainActor
+struct HouseholdEntryEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var draft: HouseholdEntryDraft
+    let save: @MainActor (HouseholdEntryDraft) throws -> Void
+    @State private var error: String?
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Name", text: $draft.name)
+                TextField("Quantity (optional)", text: $draft.quantity).keyboardType(.decimalPad)
+                TextField("Unit (optional)", text: $draft.unit)
+                TextField("Brand (optional)", text: $draft.brand)
+                TextField("Size / specification (optional)", text: $draft.size)
+                TextField("Storage location (optional)", text: $draft.location)
+                if draft.isPurchase {
+                    Toggle("Record purchase date", isOn: $draft.hasPurchaseDate)
+                    if draft.hasPurchaseDate { DatePicker("Purchased", selection: $draft.purchaseDate, in: ...Date.now, displayedComponents: .date) }
+                    Text("This records a purchase only. Your current stock and LifeBars stay separate.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(draft.isPurchase ? "Purchase record" : "Shopping item")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { do { try save(draft); dismiss() } catch { self.error = error.localizedDescription } }
+                        .disabled(draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+            .alert("Could not save", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK") { error = nil }
+            } message: { Text(error ?? "Your changes are still here. Try again.") }
+        }
+    }
+}

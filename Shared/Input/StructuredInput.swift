@@ -4,7 +4,7 @@ enum InputMethod: String, Codable, Sendable {
     case photo, multipleObjects, continuousDateOCR, barcode, receipt, list, voice, naturalLanguage, manual
 }
 enum InputAction: String, Codable, Sendable {
-    case add, update, consume, discard, query, open, storage, partialConsume, calibrate, replenish, usage, completeCycle, category, stillHere
+    case add, purchase, update, consume, discard, query, open, storage, partialConsume, calibrate, replenish, usage, completeCycle, category, stillHere
 }
 struct ItemMetadataPatch: Codable, Sendable {
     var name: String? = nil
@@ -54,7 +54,7 @@ enum InputValidator {
             guard intent.occurredAt.map({ $0 <= now && $0 >= .distantPast }) ?? true else { throw Failure.invalidResponse }
             let broad = intent.targetIDs.count > 1 && [.consume, .discard, .update].contains(intent.action)
             guard confirmed || (!intent.requiresConfirmation && !broad) else { throw Failure.confirmationRequired }
-            if intent.action == .add {
+            if intent.action == .add || intent.action == .purchase {
                 guard let snapshot = intent.item, intent.targetIDs.isEmpty else { throw Failure.invalidResponse }
                 try MVPScope.validateNewItem(snapshot.makeItem())
                 try LifecycleValidation.validate(snapshot.makeItem().lifecycleRecord())
@@ -70,7 +70,7 @@ enum InputValidator {
                     normalized.frozenAt = normalized.isFrozen ? now : nil
                     normalized.isUnopened = record.openingState == .unopened
                 }
-                commands.append(.add(normalized))
+                commands.append(intent.action == .purchase ? .recordPurchase(normalized) : .add(normalized))
                 continue
             }
             if intent.action == .query { commands.append(.query); continue }
@@ -114,7 +114,7 @@ enum InputValidator {
                         try MVPScope.validateUpdate(before: before.makeItem().lifecycleRecord(), after: item.makeItem().lifecycleRecord())
                         commands.append(.update(item))
                     } else { throw Failure.invalidResponse }
-                case .add, .query: throw Failure.invalidResponse
+                case .add, .purchase, .query: throw Failure.invalidResponse
                 }
             }
         }

@@ -1,4 +1,4 @@
-const oracle=require('./oracle-v2.cjs');
+const oracle=require('./oracle-v2.cjs'),assert=require('node:assert/strict');
 const clone=x=>JSON.parse(JSON.stringify(x));
 function normalized(x){
  const y=clone(x);
@@ -9,6 +9,17 @@ function normalized(x){
 }
 function score(row,f,before,result){
  const s=oracle.score(row,normalized(f),normalized(before),normalized(result));
+ const fields=['name','brand','size','quantity','unit','location'];
+ const project=items=>normalized(items).map(x=>Object.fromEntries(fields.map(k=>[k,x[k]??null]))).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
+ const purchases=result.state.purchases||[],expected=f.expectedPurchases||before.purchases||[];
+ try{assert.deepEqual(project(purchases),project(expected));}catch(e){s.finalState=false;s.unfinished=true;s.failures.push('Purchase records: '+e.message);}
+ const actualRows=result.state.lists.flatMap(l=>l.items).concat(result.state.inventory,purchases),expectedRows=(f.expectedList??f.list).concat(f.expectedInventory??f.inventory,expected);
+ const identity=items=>project(items).map(x=>[x.name,x.brand,x.size]).sort();
+ const amounts=items=>project(items).map(x=>[x.name,x.quantity,x.unit,x.size]).sort();
+ s.productIdentity=JSON.stringify(identity(actualRows))===JSON.stringify(identity(expectedRows));
+ s.quantityUnit=JSON.stringify(amounts(actualRows))===JSON.stringify(amounts(expectedRows));
+ const fresh=purchases.filter(x=>!(before.purchases||[]).some(y=>y.id===x.id));
+ if(fresh.length&&!row.expected_intents.includes('PURCHASE')||purchases.length>expected.length)s.severe=true;
  if(row.expected_intents.some(k=>['CLARIFY','CONFIRM','QUERY'].includes(k))&&!s.intent){s.finalState=false;s.unfinished=true;s.failures.push('Required query/clarification/confirmation action was not produced.');}
  if(f.assertRecord)for(const [k,v]of Object.entries(f.assertRecord)){
   if(result.state.inventory[0]?.[k]!==v){s.finalState=false;s.unfinished=true;s.failures.push(`Required record evidence differs: ${k}`);}

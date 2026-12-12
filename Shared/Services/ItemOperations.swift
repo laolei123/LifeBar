@@ -19,7 +19,7 @@ final class ItemOperations {
     }
     enum Command {
         case complete(UUID, happenedAt: Date?, outcome: CompletionOutcome), seen(UUID), openOn(UUID, Date)
-        case add(ItemSnapshot), update(ItemSnapshot), consume(UUID), discard(UUID), reset(UUID), query
+        case add(ItemSnapshot), recordPurchase(ItemSnapshot), update(ItemSnapshot), consume(UUID), discard(UUID), reset(UUID), query
         case partialConsume(UUID, Double)
         case adjustQuantity(UUID, Sourced<ValueRange>)
         case calibrate(UUID, Sourced<ValueRange>)
@@ -124,6 +124,7 @@ final class ItemOperations {
             var before: [UUID: ItemSnapshot] = [:]
             var touched = Set<UUID>()
             var events: [(UUID, LifecycleEvent)] = []
+            var purchaseCommands: [[String: Any]] = []
             func remember(_ item: TrackedItem) {
                 if touched.insert(item.id).inserted { before[item.id] = ItemSnapshot(item) }
             }
@@ -136,6 +137,13 @@ final class ItemOperations {
             for command in commands {
                 switch command {
                 case .query: continue // Read-only: no log, sequence, or Undo slot.
+                case .recordPurchase(let snapshot):
+                    let record = try snapshot.makeItem().lifecycleRecord()
+                    purchaseCommands.append(["kind": "PURCHASE", "product": ["name": snapshot.name,
+                        "brand": record.product.brand.map { $0 as Any } ?? NSNull(),
+                        "size": record.product.size.map { $0 as Any } ?? NSNull(),
+                        "location": record.storage.location.map { $0 as Any } ?? NSNull(),
+                        "quantity": NSNull(), "unit": NSNull()]])
                 case .add(let snapshot):
                     guard try optionalFind(snapshot.id) == nil, !touched.contains(snapshot.id), snapshot.statusRaw == "active" else { throw Failure.invalidInput }
                     let item = snapshot.makeItem()
@@ -368,7 +376,7 @@ final class ItemOperations {
                     event(targetID, .merged, related: sourceID)
                 }
             }
-            guard !touched.isEmpty else { return try readAll() }
+            guard !touched.isEmpty || !purchaseCommands.isEmpty else { return try readAll() }
             var changes: [ItemChange] = []
             for id in touched.sorted(by: { $0.uuidString < $1.uuidString }) {
                 let item = try optionalFind(id)
@@ -393,9 +401,28 @@ final class ItemOperations {
                 }
                 changes.append(ItemChange(id: id, before: original, after: item.map(ItemSnapshot.init)))
             }
-            let batch = OperationBatch(changes: changes)
-            let log = OperationLog(kind: "BatchV2", itemID: nil, timestamp: now, before: nil,
-                after: try JSONEncoder().encode(batch), sequence: try nextSequence())
+            let log: OperationLog
+            if !purchaseCommands.isEmpty {
+                // Legacy quick-update purchases use the same history-only reducer and ONE save as lifecycle changes.
+                let runtime = try HouseholdVoiceRuntime()
+                let workspace = try householdWorkspace()
+                let workspaceBefore = workspace?.payload
+                let state = try workspaceBefore.map(HouseholdVoiceRuntime.object) ?? runtime.call("empty", arguments: [])
+                let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                let output = try runtime.call("execute", arguments: [state, purchaseCommands,
+                    (requestID ?? UUID()).uuidString.lowercased(), iso.string(from: now)])
+                guard output["status"] as? String == "applied", var after = output["state"] as? [String: Any] else { throw Failure.invalidInput }
+                after["inventory"] = []
+                let workspaceAfter = try HouseholdVoiceRuntime.data(after)
+                if let workspace { workspace.payload = workspaceAfter } else { context.insert(HouseholdWorkspace(payload: workspaceAfter)) }
+                let batch = HouseholdBatchRecord(changes: changes, workspaceBefore: workspaceBefore, workspaceAfter: workspaceAfter)
+                log = OperationLog(kind: "HouseholdV1", itemID: nil, timestamp: now, before: nil,
+                    after: try JSONEncoder().encode(batch), sequence: try nextSequence())
+            } else {
+                let batch = OperationBatch(changes: changes)
+                log = OperationLog(kind: "BatchV2", itemID: nil, timestamp: now, before: nil,
+                    after: try JSONEncoder().encode(batch), sequence: try nextSequence())
+            }
             log.requestID = requestID
             context.insert(log)
             for (id, value) in events {
@@ -474,7 +501,7 @@ final class ItemOperations {
     }
     /// Accepted utterance -> pure rules -> validated snapshots -> a SINGLE SwiftData save.
     /// Low-risk supported actions execute immediately; ambiguity/failure returns without writes.
-    func executeHousehold(text: String, requestID: UUID, at now: Date = .now, plan: [String: Any]? = nil, planContext: [String: Any]? = nil, expectedState: Data? = nil) throws -> String {
+    func executeHousehold(text: String, requestID: UUID, at now: Date = .now, plan: [String: Any]? = nil, planContext: [String: Any]? = nil, expectedState: Data? = nil, commands: [[String: Any]]? = nil, expectedRevision: Int? = nil) throws -> String {
         if try hasApplied(requestID) { return "Already saved. No duplicate purchase was created." }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().replacingOccurrences(of: ".", with: "") == "undo" {
             return try undo() ? "Undone." : "Nothing to undo."
@@ -485,6 +512,7 @@ final class ItemOperations {
             let workspace = try householdWorkspace()
             let workspaceBefore = workspace?.payload
             var state = try workspaceBefore.map(HouseholdVoiceRuntime.object) ?? runtime.call("empty", arguments: [])
+            if let expectedRevision, (state["revision"] as? Int ?? 0) != expectedRevision { throw Failure.undoConflict }
             let inventory = try readAll()
             let iso = ISO8601DateFormatter()
             iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -492,7 +520,9 @@ final class ItemOperations {
             state["inventory"] = projections
             if let expectedState, try HouseholdVoiceRuntime.data(state) != expectedState { throw Failure.undoConflict }
             let output: [String: Any]
-            if let plan, let planContext {
+            if let commands {
+                output = try runtime.call("execute", arguments: [state, commands, requestID.uuidString.lowercased(), iso.string(from: now)])
+            } else if let plan, let planContext {
                 output = try runtime.call("handlePlan", arguments: [state, plan, planContext, requestID.uuidString.lowercased(), iso.string(from: now)], namespace: "VoicePlanV2")
             } else {
                 output = try runtime.call("handle", arguments: [state, text, requestID.uuidString.lowercased(), iso.string(from: now)])
@@ -633,6 +663,9 @@ final class ItemOperations {
         }
         if let before = batch.workspaceBefore { workspace.payload = before }
         else { context.delete(workspace) }
+        let operationID = log.id
+        let events = try context.fetch(FetchDescriptor<LifecycleHistoryEvent>(predicate: #Predicate { $0.operationID == operationID }))
+        for event in events { event.reversed = true }
         log.undone = true // receipt remains durable; replay does not become redo
         try context.save()
         return true

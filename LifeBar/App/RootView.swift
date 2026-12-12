@@ -11,10 +11,12 @@ struct RootView: View {
     @State private var editor: EditorSession?
     @State private var commandSheet = false
     @State private var lifecycleCommandSheet = false
+    @State private var householdEditor: HouseholdEntryDraft?
     @State private var error: String?
     @State private var notice: String?
     @State private var feedback = 0
     @AppStorage("mvp.haptics") private var haptics = true
+    private var shopping: ShoppingListProjection? { ShoppingListProjection.read(householdWorkspaces.first?.payload) }
     private var service: MVPItemService { MVPItemService(container: context.container) }
 
     var body: some View {
@@ -31,23 +33,73 @@ struct RootView: View {
                     if Config.householdVoiceEnabled { Button("Review lifecycle commands") { lifecycleCommandSheet = true } }
                     Button("Add with a date") { prepareEditor(nil) }
                 } footer: { Text("A name is enough. Everything else can wait.") }
-                if items.isEmpty {
+                if items.isEmpty, shopping?.rows.isEmpty ?? true, shopping?.purchases.isEmpty ?? true {
                     ContentUnavailableView("A little less to remember", systemImage: "sparkles",
                         description: Text("Save something here. Your LifeBars will keep the timing in view."))
                 }
-                if Config.householdVoiceEnabled, let list = ShoppingListProjection.read(householdWorkspaces.first?.payload) {
+                if let list = shopping {
                     Section(list.title) {
                         ForEach(list.rows) { row in
-                            VStack(alignment: .leading) {
-                                Text(row.name)
-                                if !row.details.isEmpty { Text(row.details).font(.caption).foregroundStyle(.secondary) }
+                            HStack {
+                                Button { householdEditor = HouseholdEntryDraft(list: list, row: row) } label: {
+                                    entryLabel(row)
+                                }.buttonStyle(.plain).disabled(!list.canEdit)
+                                Spacer()
+                                Button("Bought", systemImage: "checkmark.circle") {
+                                    householdAction(["kind": "PURCHASE", "listID": list.id, "targetID": row.id, "product": row.product], revision: list.revision)
+                                }.buttonStyle(.borderless).disabled(!list.canEdit)
                             }
+                            .swipeActions {
+                                if list.canEdit {
+                                    Button("Delete", role: .destructive) { removeEntry(row, from: list) }
+                                    Button("Edit") { householdEditor = HouseholdEntryDraft(list: list, row: row) }
+                                }
+                            }
+                        }
+                        if list.canEdit {
+                            Button("Add shopping item", systemImage: "plus") { householdEditor = HouseholdEntryDraft(list: list) }
+                        }
+                    }
+                    Section {
+                        ForEach(list.purchases) { row in
+                            Button { householdEditor = HouseholdEntryDraft(list: list, row: row, isPurchase: true) } label: {
+                                entryLabel(row)
+                            }.buttonStyle(.plain).disabled(!list.canEdit)
+                            .swipeActions {
+                                if list.canEdit {
+                                    Button("Delete", role: .destructive) { removeEntry(row, from: list) }
+                                    Button("Edit") { householdEditor = HouseholdEntryDraft(list: list, row: row, isPurchase: true) }
+                                }
+                            }
+                        }
+                        if list.canEdit {
+                            Button("Record purchase", systemImage: "plus") { householdEditor = HouseholdEntryDraft(list: list, isPurchase: true) }
+                        }
+                    } header: { Text("Purchases") } footer: { Text("Purchase history does not confirm current stock or start a LifeBar.") }
+                } else {
+                    Text("Shopping data needs review. Your saved records are preserved.").foregroundStyle(.secondary)
+                }
+                Section("Inventory without a LifeBar") {
+                    ForEach(items.filter { $0.lifeBarType == nil }) { item in
+                        HStack {
+                            Button(item.name) { prepareEditor(ItemSnapshot(item)) }.foregroundStyle(.primary)
+                            Spacer()
+                            Button("Complete", systemImage: "checkmark.circle") {
+                                perform("Completed.") { try service.complete(item.id) }
+                            }.buttonStyle(.borderless)
+                        }
+                        .contextMenu {
+                            Button("Edit / add a LifeBar") { prepareEditor(ItemSnapshot(item)) }
+                            Button("Opened today") { perform("Opening date saved.") { try service.open(item.id) } }
+                            Button("Still here") { perform("Presence confirmed.") { try service.stillHere(item.id) } }
+                            Button("Complete routine / reset") { perform("Routine completed.") { try service.reset(item.id) } }
+                            Button("Delete", role: .destructive) { removeInventory(item.id) }
                         }
                     }
                 }
                 Section("Your LifeBars") {
                     TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                        ForEach(items) { item in
+                        ForEach(items.filter { $0.lifeBarType != nil }) { item in
                             HStack(alignment: .top, spacing: 12) {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Button(item.name) { prepareEditor(ItemSnapshot(item)) }
@@ -69,6 +121,7 @@ struct RootView: View {
                                 Button("Edit") { prepareEditor(ItemSnapshot(item)) }
                                 Button("Opened today") { perform("Opening date saved.") { try service.open(item.id) } }
                                 Button("Still here") { perform("Presence confirmed. Dates preserved.") { try service.stillHere(item.id) } }
+                                Button("Delete", role: .destructive) { removeInventory(item.id) }
                                 if item.lifeBarType == .cycle || item.lifeBarType == .consumption || item.lifeBarType == .usage || item.lifeBarType == nil {
                                     Button("Complete routine / reset") { perform("Routine completed.") { try service.reset(item.id) } }
                                 }
@@ -107,6 +160,13 @@ struct RootView: View {
                 }.tint(accent).fontDesign(themes.selected == .pixel ? .monospaced : .default)
             }
             .sheet(isPresented: $lifecycleCommandSheet) { QuickCommandSheet { notice = "Changes saved. Undo is available." } }
+            .sheet(item: $householdEditor) { draft in
+                HouseholdEntryEditor(draft: draft) { updated in
+                    let operations = ItemOperations(container: context.container)
+                    notice = try operations.executeHousehold(text: "", requestID: updated.id,
+                        commands: [updated.command()], expectedRevision: updated.revision)
+                }.tint(accent).fontDesign(themes.selected == .pixel ? .monospaced : .default)
+            }
             .sheet(item: $editor) { session in
                 ManualItemEditor(draft: session.draft, isNew: session.isNew) { draft in
                     let snapshot = try draft.snapshot()
@@ -118,6 +178,25 @@ struct RootView: View {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "Your items are preserved. Try again.") }
         }
+    }
+    private func entryLabel(_ row: ShoppingListProjection.Row) -> some View {
+        VStack(alignment: .leading) {
+            Text(row.name)
+            if !row.details.isEmpty { Text(row.details).font(.caption).foregroundStyle(.secondary) }
+        }
+    }
+    private func removeInventory(_ id: UUID) {
+        perform("Removed. You can undo this change.") { try ItemOperations(container: context.container).execute(.discard(id)) }
+    }
+    private func removeEntry(_ row: ShoppingListProjection.Row, from list: ShoppingListProjection) {
+        householdAction(["kind": "REMOVE", "targetID": row.id, "listID": list.id], revision: list.revision)
+    }
+    private func householdAction(_ command: [String: Any], revision: Int) {
+        do {
+            notice = try ItemOperations(container: context.container).executeHousehold(text: "", requestID: UUID(),
+                commands: [command], expectedRevision: revision)
+            if haptics { feedback += 1 }
+        } catch { self.error = error.localizedDescription }
     }
     private func undo() {
         do { notice = try service.undo() ? "Undone." : "Nothing to undo." }

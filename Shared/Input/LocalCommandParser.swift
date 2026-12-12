@@ -38,7 +38,7 @@ enum LocalCommandParser {
             if lower.hasPrefix("bought ") {
                 let name = String(clause.dropFirst(7)).trimmingCharacters(in: .whitespaces)
                 guard !name.isEmpty else { throw Failure.unsupported }
-                intents.append(StructuredIntent(action: .add, item: try addition(name, at: now)))
+                intents.append(StructuredIntent(action: .purchase, item: try addition(name, at: now)))
                 adding = true; continue
             }
             if lower.hasSuffix(" is finished") || lower.hasPrefix("finished ") {
@@ -74,7 +74,7 @@ enum LocalCommandParser {
                 let ids = try matching(old)
                 intents.append(StructuredIntent(action: .update, targetIDs: ids, patch: ItemMetadataPatch(name: name), requiresConfirmation: ids.count > 1))
             } else if adding {
-                intents.append(StructuredIntent(action: .add, item: try addition(clause, at: now)))
+                intents.append(StructuredIntent(action: .purchase, item: try addition(clause, at: now)))
                 continue
             } else { throw Failure.unsupported }
             adding = false

@@ -9,9 +9,10 @@ final class MVPSimplificationTests: XCTestCase {
     private func read(_ container: ModelContainer) throws -> [ItemSnapshot] {
         try ModelContext(container).fetch(FetchDescriptor<TrackedItem>()).map(ItemSnapshot.init)
     }
-    private func purchased(_ container: ModelContainer) throws -> [ItemSnapshot] {
+    private func seededInventory(_ container: ModelContainer) throws -> [ItemSnapshot] {
         let plan = try LocalCommandParser.proposal(text: "I bought milk, two tomatoes, blueberries, and a new face cream.", inventory: [], requestID: UUID(), at: now)
-        let commands = try InputValidator.commands(plan, inventory: [], at: now)
+        // Explicit inventory fixture, not a purchase-to-stock product behavior.
+        let commands: [ItemOperations.Command] = try plan.intents.map { .add(try XCTUnwrap($0.item)) }
         return try ItemOperations(container: container).executeBatch(commands, at: now)
     }
     func testOnlyTwoSelectableEngines() { XCTAssertEqual(PrimaryLifecycleType.allCases, [.expiry, .cycle]) }
@@ -46,9 +47,9 @@ final class MVPSimplificationTests: XCTestCase {
             XCTAssertThrowsError(try InputValidator.commands(proposal, inventory: [item]))
         }
     }
-    func testExamplePurchaseIsOneBatchWithNoQuantityRequirements() throws {
+    func testExplicitInventoryFixtureIsOneBatchWithNoQuantityRequirements() throws {
         let container = SharedModelContainer.inMemory()
-        let items = try purchased(container)
+        let items = try seededInventory(container)
         XCTAssertEqual(items.count, 4)
         XCTAssertTrue(items.contains { $0.name == "two tomatoes" })
         for item in items {
@@ -62,7 +63,7 @@ final class MVPSimplificationTests: XCTestCase {
     }
     func testExampleMixedCompletionOpeningYesterdayAndCycleReset() throws {
         let container = SharedModelContainer.inMemory(), writer = ItemOperations(container: container)
-        var inventory = try purchased(container)
+        var inventory = try seededInventory(container)
         let filter = TrackedItem(name: "water filter", lifeBarType: .cycle, createdAt: now)
         try writer.execute(.add(ItemSnapshot(filter)), at: now)
         inventory = try read(container)
@@ -81,7 +82,7 @@ final class MVPSimplificationTests: XCTestCase {
     }
     func testReturnAfterTwoWeeksDoesNotInventMissingHistoryOrUtilization() throws {
         let container = SharedModelContainer.inMemory(), writer = ItemOperations(container: container)
-        let items = try purchased(container), before = try XCTUnwrap(items.first { $0.name.contains("cream") })
+        let items = try seededInventory(container), before = try XCTUnwrap(items.first { $0.name.contains("cream") })
         let plan = try LocalCommandParser.proposal(text: "I haven't updated anything for two weeks. The old groceries are gone, but the skincare products are still there.", inventory: items, requestID: UUID(), at: now.addingDays(14))
         XCTAssertThrowsError(try InputValidator.commands(plan, inventory: items))
         try writer.executeBatch(InputValidator.commands(plan, inventory: items, confirmed: true, at: now.addingDays(14)), at: now.addingDays(14))

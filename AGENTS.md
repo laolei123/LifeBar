@@ -9,7 +9,7 @@ These rules apply to the entire repository. All development instructions and tec
 - Do not automatically start the next task. Wait for explicit acceptance of completed work and an explicit next assignment before beginning another implementation task.
 - Keep each task small, focused and independently testable. If a blocker requires expanding scope, document it and obtain a revised assignment before performing the dependent work.
 - Preserve existing functionality, user data, original evidence, stable identifiers, history, durable Undo and repository history. Preserve uncommitted/untracked work; inspect branch, HEAD, remotes and status before changes.
-- Do not reset history, force-push, merge divergent feature branches or push to main without explicit task authorization. Pushes and publication require task authorization; a completed local commit is not permission to publish.
+- Do not reset history, force-push, merge into main or delete branches without explicit owner authorization. The owner has authorized continuing normal pushes of completed, safety-reviewed development stages to feat/household-shopping-assistant; do not request this same authorization again.
 
 ## Product and architecture
 
@@ -34,3 +34,14 @@ If documents appear inconsistent, report the specific conflict; do not silently 
 - Update [DEV_REPORT.md](DEV_REPORT.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) after each task. State changes, verification actually performed, unresolved risks and the stop condition. Distinguish the committed pre-push report from post-push verification evidence.
 - [REVIEW_REPORT.md](REVIEW_REPORT.md) is reserved for independent review and acceptance feedback. The implementation agent must not self-approve or invent reviewer findings.
 - At completion stop, report results and wait for explicit acceptance. A successful check, commit or push never authorizes the next task.
+
+## Continuous GitHub collaboration — standing owner requirements
+
+- After each substantive feature, fix or development stage, commit and promptly push the complete reviewable result to `origin/feat/household-shopping-assistant`. Do not push every individual file edit.
+- Before each push, check source, staged files and pending history for API keys, secrets, private household data and other sensitive content. Never upload them. The repository is public; preserve the approved publication scope.
+- Update PROJECT_STATUS.md and DEV_REPORT.md with concise actual changes, executed tests, unfinished work, current problems and the next task. Avoid report/process work that delays implementation.
+- After each synchronization, read the remote ref and require its Commit SHA to equal local HEAD. At task completion provide the latest verified SHA and GitHub link.
+- If a push fails, state the exact failure and do not claim synchronization succeeded. Do not force-push to resolve conflicts.
+- Never merge to main, force-push or delete branches without explicit authorization from the project owner.
+- ChatGPT handles product planning, independent source review and acceptance; Codex handles implementation, tests and fixes. Synchronization acceptance is not product acceptance.
+- These requirements apply to subsequent development tasks without repeated reminders. Stop after the assigned stage; a push does not start another task or authorize release.

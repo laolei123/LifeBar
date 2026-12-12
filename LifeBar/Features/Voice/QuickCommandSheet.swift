@@ -32,7 +32,7 @@ struct QuickCommandSheet: View {
                     Section("Changes to save") {
                         ForEach(proposal.intents.indices, id: \.self) { index in
                             let intent = proposal.intents[index]
-                            if let item = intent.item { Label("Add \(item.name)", systemImage: "plus.circle") }
+                            if let item = intent.item { Label(intent.action == .purchase ? "Record purchase: \(item.name)" : "Add \(item.name)", systemImage: "plus.circle") }
                             else {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text(intent.completionOutcome == .noLongerPresent ? "No longer present" : title(intent.action)).font(.headline)
