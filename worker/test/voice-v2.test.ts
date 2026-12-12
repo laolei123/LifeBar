@@ -6,7 +6,7 @@ const empty=():any=>core.empty();
 const now='2026-12-10T12:00:00.000Z';
 const item=(id:string,name:string,q:number|null=null)=>({id,name,quantity:q,unit:null,brand:null,size:null,location:null,status:'active',stock:'unknown'});
 const ctx=(s=empty(),text='add milk')=>contract.buildContext(s,text,'request',now,'America/Los_Angeles','en-US');
-const op=(x:any={})=>({kind:'ADD',listID:'groceries',targetID:null,product:{name:'milk',brand:null,size:null,quantity:null,unit:null,location:null},whole:false,date:null,dateLabel:null,note:null,queryIDs:[],certainty:'certain',basis:'explicit_plan',evidenceText:'add milk',...x});
+const op=(x:any={})=>({purchaseData:null,kind:'ADD',listID:'groceries',targetID:null,product:{name:'milk',brand:null,size:null,quantity:null,unit:null,location:null},whole:false,date:null,dateLabel:null,note:null,queryIDs:[],certainty:'certain',basis:'explicit_plan',evidenceText:'add milk',...x});
 const plan=(c:any,operations=[op()])=>({version:2,requestID:c.requestID,revision:c.revision,decision:'execute',clarification:null,operations});
 const completion=(p:any,provider:'gemini'|'openai'='gemini')=>({plan:p,provider,model:'configured',usage:{input:100,cached:0,output:30,reasoning:0},latencyMs:1,requestID:null});
 // All plans/responses below are test doubles. None are semantic-accuracy evidence.

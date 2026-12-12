@@ -15,14 +15,25 @@ struct HouseholdEntryEditor: View {
                 TextField("Brand (optional)", text: $draft.brand)
                 TextField("Size / specification (optional)", text: $draft.size)
                 TextField("Storage location (optional)", text: $draft.location)
+                if draft.isInventory {
+                    Picker("Last recorded stock state", selection: $draft.stock) {
+                        Text("Unknown").tag("unknown"); Text("Present").tag("present"); Text("Low").tag("low"); Text("Out").tag("out")
+                    }
+                    Toggle("I have checked this stock now", isOn: $draft.confirmStock)
+                    Text("Older observations are not proof of current stock.").font(.footnote).foregroundStyle(.secondary)
+                }
                 if draft.isPurchase {
+                    TextField("Store (optional)", text: $draft.merchant)
+                    Picker("Currency for recorded prices", selection: $draft.currency) { ForEach(RecordedMoney.currencies, id: \.self) { Text($0).tag($0) } }
+                    TextField("Unit price (optional)", text: $draft.unitPrice).keyboardType(.decimalPad)
+                    TextField("Total paid for this item (optional)", text: $draft.total).keyboardType(.decimalPad)
                     Toggle("Record purchase date", isOn: $draft.hasPurchaseDate)
                     if draft.hasPurchaseDate { DatePicker("Purchased", selection: $draft.purchaseDate, in: ...Date.now, displayedComponents: .date) }
                     Text("This records a purchase only. Your current stock and LifeBars stay separate.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle(draft.isPurchase ? "Purchase record" : "Shopping item")
+            .navigationTitle(draft.isInventory ? "Inventory record" : draft.isPurchase ? "Purchase record" : "Shopping item")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {

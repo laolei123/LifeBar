@@ -6,7 +6,7 @@ These rules apply to the entire repository. All development instructions and tec
 
 - Execute only the task defined in [CURRENT_TASK.md](CURRENT_TASK.md). A roadmap entry is not an assignment.
 - The project owner assigns tasks and accepts completed work. ChatGPT assists with product planning and independent review; Codex implements the assigned task and reports evidence. GitHub is the shared coordination workspace; chat history alone is not persistent project status.
-- Do not automatically start the next task. Wait for explicit acceptance of completed work and an explicit next assignment before beginning another implementation task.
+- The owner has authorized continuous V1 delivery across the modules in CURRENT_TASK.md. Proceed between small stages without waiting for per-feature acceptance. Stop only for a major product decision, security risk, destructive migration or additional spending. Independent review and release acceptance remain separate gates.
 - Keep each task small, focused and independently testable. If a blocker requires expanding scope, document it and obtain a revised assignment before performing the dependent work.
 - Preserve existing functionality, user data, original evidence, stable identifiers, history, durable Undo and repository history. Preserve uncommitted/untracked work; inspect branch, HEAD, remotes and status before changes.
 - Do not reset history, force-push, merge into main or delete branches without explicit owner authorization. The owner has authorized continuing normal pushes of completed, safety-reviewed development stages to feat/household-shopping-assistant; do not request this same authorization again.
@@ -33,7 +33,7 @@ If documents appear inconsistent, report the specific conflict; do not silently 
 - Create an independent Git commit for each completed task. Review the diff and staged file list; commit only the assigned work. Preserve credentials, household data and private information outside published documentation.
 - Update [DEV_REPORT.md](DEV_REPORT.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) after each task. State changes, verification actually performed, unresolved risks and the stop condition. Distinguish the committed pre-push report from post-push verification evidence.
 - [REVIEW_REPORT.md](REVIEW_REPORT.md) is reserved for independent review and acceptance feedback. The implementation agent must not self-approve or invent reviewer findings.
-- At completion stop, report results and wait for explicit acceptance. A successful check, commit or push never authorizes the next task.
+- At each substantive stage report concise actual evidence and synchronize GitHub, then continue within the current continuous-development authorization. A push is not release acceptance or authorization for extra scope/spending.
 
 ## Continuous GitHub collaboration — standing owner requirements
 
@@ -44,4 +44,4 @@ If documents appear inconsistent, report the specific conflict; do not silently 
 - If a push fails, state the exact failure and do not claim synchronization succeeded. Do not force-push to resolve conflicts.
 - Never merge to main, force-push or delete branches without explicit authorization from the project owner.
 - ChatGPT handles product planning, independent source review and acceptance; Codex handles implementation, tests and fixes. Synchronization acceptance is not product acceptance.
-- These requirements apply to subsequent development tasks without repeated reminders. Stop after the assigned stage; a push does not start another task or authorize release.
+- These requirements apply without repeated reminders. Continue through the owner-authorized V1 modules; do not stop merely because a stage was synchronized. Missing API/Mac verification blocks those checks, not independent development. No push authorizes release or added scope.

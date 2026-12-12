@@ -6,6 +6,7 @@ struct ShoppingListProjection {
         let id: String
         let product: [String: Any]
         let purchasedAt: String?
+        let metadata: [String: Any]
         var name: String { product["name"] as? String ?? "" }
         var details: String {
             var parts: [String] = []
@@ -13,6 +14,8 @@ struct ShoppingListProjection {
             for key in ["unit", "brand", "size"] {
                 if let value = product[key] as? String, !value.isEmpty { parts.append(value) }
             }
+            if let merchant = metadata["merchant"] as? String { parts.append(merchant) }
+            if let total = metadata["totalMinor"] as? NSNumber, let currency = metadata["currency"] as? String { parts.append(RecordedMoney.display(total.int64Value, currency: currency)) }
             return parts.joined(separator: " · ")
         }
     }
@@ -39,7 +42,7 @@ struct ShoppingListProjection {
             guard let id = value["id"] as? String, value["name"] is String else { return nil }
             var product: [String: Any] = [:]
             for key in ["name", "brand", "size", "quantity", "unit", "location"] { product[key] = value[key] ?? NSNull() }
-            return Row(id: id, product: product, purchasedAt: value["purchasedAt"] as? String)
+            return Row(id: id, product: product, purchasedAt: value["purchasedAt"] as? String, metadata: value)
         }
         let rows = items.filter { $0["status"] as? String != "purchased" }.compactMap(row)
         let purchases = (object["purchases"] as? [[String: Any]] ?? []).filter { $0["listID"] as? String == id }.reversed().compactMap(row)
@@ -49,6 +52,7 @@ struct ShoppingListProjection {
     }
 }
 
+@MainActor
 struct HouseholdEntryDraft: Identifiable {
     let id = UUID()
     let targetID: String?
@@ -61,6 +65,13 @@ struct HouseholdEntryDraft: Identifiable {
     var brand: String
     var size: String
     var location: String
+    var merchant: String
+    var currency: String
+    var unitPrice: String
+    var total: String
+    var isInventory = false
+    var stock = "unknown"
+    var confirmStock = false
     var hasPurchaseDate: Bool
     var purchaseDate: Date
     init(list: ShoppingListProjection, row: ShoppingListProjection.Row? = nil, isPurchase: Bool = false) {
@@ -71,8 +82,22 @@ struct HouseholdEntryDraft: Identifiable {
         brand = row?.product["brand"] as? String ?? ""
         size = row?.product["size"] as? String ?? ""
         location = row?.product["location"] as? String ?? ""
+        merchant = row?.metadata["merchant"] as? String ?? ""
+        currency = row?.metadata["currency"] as? String ?? "USD"
+        unitPrice = RecordedMoney.editable((row?.metadata["unitPriceMinor"] as? NSNumber)?.int64Value, currency: currency)
+        total = RecordedMoney.editable((row?.metadata["totalMinor"] as? NSNumber)?.int64Value, currency: currency)
         let date = row?.purchasedAt.flatMap { ISO8601DateFormatter().date(from: $0) }
         hasPurchaseDate = date != nil; purchaseDate = date ?? .now
+    }
+    init(inventory: ItemSnapshot, list: ShoppingListProjection) throws {
+        var data = try inventory.householdData.map(HouseholdVoiceRuntime.object) ?? [:]
+        let record = try inventory.makeItem().lifecycleRecord()
+        data["name"] = inventory.name
+        if data["brand"] == nil { data["brand"] = record.product.brand.map { $0 as Any } ?? NSNull() }
+        if data["size"] == nil { data["size"] = record.product.size.map { $0 as Any } ?? NSNull() }
+        if data["location"] == nil { data["location"] = record.storage.location.map { $0 as Any } ?? NSNull() }
+        self.init(list: list, row: ShoppingListProjection.Row(id: inventory.id.uuidString.lowercased(), product: data, purchasedAt: nil, metadata: data))
+        isInventory = true; stock = data["stock"] as? String ?? "unknown"
     }
     func command() throws -> [String: Any] {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -84,11 +109,45 @@ struct HouseholdEntryDraft: Identifiable {
             let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
             return text.isEmpty ? NSNull() : text as Any
         }
-        var command: [String: Any] = ["kind": targetID == nil ? (isPurchase ? "PURCHASE" : "ADD") : "EDIT",
+        var command: [String: Any] = ["kind": isInventory ? "EDIT_STOCK" : targetID == nil ? (isPurchase ? "PURCHASE" : "ADD") : "EDIT",
             "listID": listID, "targetID": targetID.map { $0 as Any } ?? NSNull(),
             "product": ["name": trimmedName, "quantity": amount.map { $0 as Any } ?? NSNull(), "unit": optional(unit),
                         "brand": optional(brand), "size": optional(size), "location": optional(location)]]
-        if isPurchase { command["purchasedAt"] = hasPurchaseDate ? ISO8601DateFormatter().string(from: purchaseDate) as Any : NSNull() }
+        if isInventory { command["stock"] = stock; command["confirmed"] = confirmStock }
+        if isPurchase {
+            command["purchasedAt"] = hasPurchaseDate ? ISO8601DateFormatter().string(from: purchaseDate) as Any : NSNull()
+            command["merchant"] = optional(merchant)
+            let price = try RecordedMoney.parse(unitPrice, currency: currency), amount = try RecordedMoney.parse(total, currency: currency)
+            command["currency"] = price == nil && amount == nil ? NSNull() : currency as Any
+            command["unitPriceMinor"] = price.map { $0 as Any } ?? NSNull()
+            command["totalMinor"] = amount.map { $0 as Any } ?? NSNull()
+            if targetID == nil { command["sourceKind"] = "manual" }
+        }
         return command
+    }
+}
+
+/// Decimal input becomes integer minor units; no floating-point purchase totals.
+enum RecordedMoney {
+    static let currencies = ["USD", "EUR", "GBP", "CAD", "AUD", "CNY", "JPY"]
+    static func scale(_ currency: String) -> Int { currency == "JPY" ? 0 : 2 }
+    static func parse(_ text: String, currency: String) throws -> Int64? {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.isEmpty { return nil }
+        guard currencies.contains(currency), value.range(of: "^[0-9]+(?:\\.[0-9]+)?$", options: .regularExpression) != nil,
+              let amount = Decimal(string: value, locale: Locale(identifier: "en_US_POSIX")) else { throw ItemOperations.Failure.invalidInput }
+        let factor = Decimal(currency == "JPY" ? 1 : 100)
+        var minor = amount * factor, rounded = Decimal()
+        NSDecimalRound(&rounded, &minor, 0, .plain)
+        guard minor == rounded, rounded >= 0, rounded <= Decimal(1_000_000_000_000 as Int64) else { throw ItemOperations.Failure.invalidInput }
+        return NSDecimalNumber(decimal: rounded).int64Value
+    }
+    static func editable(_ minor: Int64?, currency: String) -> String {
+        guard let minor else { return "" }
+        return NSDecimalNumber(decimal: Decimal(minor) / Decimal(currency == "JPY" ? 1 : 100)).stringValue
+    }
+    static func display(_ minor: Int64, currency: String) -> String {
+        let formatter = NumberFormatter(); formatter.numberStyle = .currency; formatter.currencyCode = currency
+        return formatter.string(from: NSDecimalNumber(decimal: Decimal(minor) / Decimal(currency == "JPY" ? 1 : 100))) ?? "\(currency) \(editable(minor, currency: currency))"
     }
 }

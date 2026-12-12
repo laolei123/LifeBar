@@ -15,6 +15,7 @@ struct RootView: View {
     @State private var error: String?
     @State private var notice: String?
     @State private var feedback = 0
+    @State private var locationFilter = ""
     @AppStorage("mvp.haptics") private var haptics = true
     private var shopping: ShoppingListProjection? { ShoppingListProjection.read(householdWorkspaces.first?.payload) }
     private var service: MVPItemService { MVPItemService(container: context.container) }
@@ -31,6 +32,7 @@ struct RootView: View {
                     }
                     Button(Config.householdVoiceEnabled ? "Talk to your household assistant" : "Say or type a quick update", systemImage: "mic") { commandSheet = true }
                     if Config.householdVoiceEnabled { Button("Review lifecycle commands") { lifecycleCommandSheet = true } }
+                    NavigationLink("Purchase history and recorded spending") { PurchaseHistoryView() }
                     Button("Add with a date") { prepareEditor(nil) }
                 } footer: { Text("A name is enough. Everything else can wait.") }
                 if items.isEmpty, shopping?.rows.isEmpty ?? true, shopping?.purchases.isEmpty ?? true {
@@ -79,16 +81,20 @@ struct RootView: View {
                 } else {
                     Text("Shopping data needs review. Your saved records are preserved.").foregroundStyle(.secondary)
                 }
+                Section("Find inventory") {
+                    TextField("Storage location (leave blank for all)", text: $locationFilter)
+                }
                 Section("Inventory without a LifeBar") {
-                    ForEach(items.filter { $0.lifeBarType == nil }) { item in
+                    ForEach(items.filter { $0.lifeBarType == nil && matchesLocation($0) }) { item in
                         HStack {
-                            Button(item.name) { prepareEditor(ItemSnapshot(item)) }.foregroundStyle(.primary)
+                            Button(item.name) { editStock(item) }.foregroundStyle(.primary)
                             Spacer()
                             Button("Complete", systemImage: "checkmark.circle") {
                                 perform("Completed.") { try service.complete(item.id) }
                             }.buttonStyle(.borderless)
                         }
                         .contextMenu {
+                            Button("Edit inventory") { editStock(item) }
                             Button("Edit / add a LifeBar") { prepareEditor(ItemSnapshot(item)) }
                             Button("Opened today") { perform("Opening date saved.") { try service.open(item.id) } }
                             Button("Still here") { perform("Presence confirmed.") { try service.stillHere(item.id) } }
@@ -99,7 +105,7 @@ struct RootView: View {
                 }
                 Section("Your LifeBars") {
                     TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                        ForEach(items.filter { $0.lifeBarType != nil }) { item in
+                        ForEach(items.filter { $0.lifeBarType != nil && matchesLocation($0) }) { item in
                             HStack(alignment: .top, spacing: 12) {
                                 VStack(alignment: .leading, spacing: 8) {
                                     Button(item.name) { prepareEditor(ItemSnapshot(item)) }
@@ -118,7 +124,8 @@ struct RootView: View {
                             }
                             .padding(.vertical, 8)
                             .contextMenu {
-                                Button("Edit") { prepareEditor(ItemSnapshot(item)) }
+                                Button("Edit inventory") { editStock(item) }
+                                Button("Edit LifeBar") { prepareEditor(ItemSnapshot(item)) }
                                 Button("Opened today") { perform("Opening date saved.") { try service.open(item.id) } }
                                 Button("Still here") { perform("Presence confirmed. Dates preserved.") { try service.stillHere(item.id) } }
                                 Button("Delete", role: .destructive) { removeInventory(item.id) }
@@ -178,6 +185,18 @@ struct RootView: View {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "Your items are preserved. Try again.") }
         }
+    }
+    private func matchesLocation(_ item: TrackedItem) -> Bool {
+        guard !locationFilter.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return true }
+        do { return try HouseholdEntryDraft(inventory: ItemSnapshot(item), list: shopping ?? emptyShopping()).location.localizedCaseInsensitiveContains(locationFilter) }
+        catch { return false }
+    }
+    private func emptyShopping() -> ShoppingListProjection {
+        ShoppingListProjection(id: "groceries", title: "Shopping list", revision: 0, canEdit: true, rows: [], purchases: [])
+    }
+    private func editStock(_ item: TrackedItem) {
+        do { guard let list = shopping else { throw ItemOperations.Failure.invalidInput }; householdEditor = try HouseholdEntryDraft(inventory: ItemSnapshot(item), list: list) }
+        catch { self.error = error.localizedDescription }
     }
     private func entryLabel(_ row: ShoppingListProjection.Row) -> some View {
         VStack(alignment: .leading) {

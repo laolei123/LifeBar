@@ -166,6 +166,46 @@ function validateState(s){
  if(s.purchases!==undefined&&!Array.isArray(s.purchases))throw Error('Invalid purchase history');
  const ids=new Set();for(const x of s.inventory.concat(...s.lists.map(l=>l.items),s.purchases||[])){if(!x.id||ids.has(x.id)||!x.name||x.quantity!==null&&x.quantity!==undefined&&(!Number.isFinite(x.quantity)||x.quantity<0))throw Error('Invalid entity');ids.add(x.id);}
 }
+function purchaseFields(command,previous={}) {
+ const out={};
+ for(const k of ['merchant','currency','unitPriceMinor','totalMinor','sourceKind','sourceID'])out[k]=k in command?command[k]:previous[k]??null;
+ if(out.merchant!==null&&(typeof out.merchant!=='string'||!out.merchant.trim()||out.merchant.length>200))throw Error('Invalid merchant');
+ if(out.currency!==null&&!/^[A-Z]{3}$/.test(out.currency))throw Error('Invalid currency');
+ for(const k of ['unitPriceMinor','totalMinor'])if(out[k]!==null&&(!Number.isSafeInteger(out[k])||out[k]<0||out[k]>1000000000000))throw Error('Invalid recorded amount');
+ if((out.unitPriceMinor!==null||out.totalMinor!==null)&&out.currency===null)throw Error('Choose the recorded currency');
+ if(out.sourceKind!==null&&!['manual','voice','receipt','photo','text','external'].includes(out.sourceKind))throw Error('Invalid input source');
+ if(out.sourceID!==null&&(typeof out.sourceID!=='string'||out.sourceID.length>200))throw Error('Invalid source identifier');
+ return out;
+}
+function purchaseSummary(state,period,timeZone='UTC') {
+ if(!/^\d{4}(?:-\d{2})?$/.test(period))throw Error('Choose a month or year');
+ const format=new Intl.DateTimeFormat('en-CA',{timeZone,year:'numeric',month:'2-digit',day:'2-digit'});
+ const totals={},included=[],excluded=[];
+ for(const x of state.purchases||[]){
+  if(!x.purchasedAt){excluded.push({id:x.id,reason:'Purchase date unknown'});continue;}
+  const parts=format.formatToParts(new Date(x.purchasedAt));const day=parts.find(x=>x.type==='year').value+'-'+parts.find(x=>x.type==='month').value;
+  if(!day.startsWith(period))continue;
+  if(!Number.isSafeInteger(x.totalMinor)||!x.currency){excluded.push({id:x.id,reason:'Recorded amount or currency unknown'});continue;}
+  const next=(totals[x.currency]||0)+x.totalMinor;if(!Number.isSafeInteger(next))throw Error('Recorded totals exceed supported range');totals[x.currency]=next;included.push(x.id);
+ }
+ return {period,timeZone,totals,included,excluded};
+}
+function priceComparisons(state,targetID){
+ const x=(state.purchases||[]).find(x=>x.id===targetID);if(!x)throw Error('Purchase missing');
+ const complete=p=>[p.name,p.brand,p.size,p.unit,p.currency].every(x=>typeof x==='string'&&x.trim())&&Number.isSafeInteger(p.unitPriceMinor)&&p.purchasedAt;
+ const exact=p=>JSON.stringify([p.name,p.brand,p.size,p.unit,p.currency].map(v=>v.normalize('NFKC').trim().toLowerCase()));
+ return {eligible:!!complete(x),rows:complete(x)?(state.purchases||[]).filter(y=>y.id!==x.id&&complete(y)&&exact(y)===exact(x)).map(y=>({id:y.id,merchant:y.merchant??null,unitPriceMinor:y.unitPriceMinor,currency:y.currency,purchasedAt:y.purchasedAt})).sort((a,b)=>a.purchasedAt.localeCompare(b.purchasedAt)):[]};
+}
+function duplicatePurchases(state){
+ const pairs=[],items=state.purchases||[];
+ for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+  const a=items[i],b=items[j];if(key(a.name)!==key(b.name))continue;
+  if(['brand','size','unit','currency'].some(k=>a[k]!=null&&b[k]!=null&&String(a[k]).trim().toLowerCase()!==String(b[k]).trim().toLowerCase()))continue;
+  if(a.sourceID&&a.sourceID===b.sourceID||a.sourceKind!==b.sourceKind&&a.purchasedAt&&b.purchasedAt&&a.purchasedAt.slice(0,10)===b.purchasedAt.slice(0,10)&&a.merchant&&a.merchant===b.merchant&&a.totalMinor!=null&&a.totalMinor===b.totalMinor) pairs.push({keepID:a.id,duplicateID:b.id});
+  if(pairs.length>=30)return {pairs};
+ }
+ return {pairs};
+}
 function execute(input,commands,eventID,now){
  validateState(input);if(!eventID||typeof eventID!=='string'||!Number.isFinite(Date.parse(now)))throw Error('Invalid request');
  if(input.receipts.includes(eventID))return {state:copy(input),commands:[],status:'replayed',message:'Already applied; no duplicate purchase.'};
@@ -176,7 +216,7 @@ function execute(input,commands,eventID,now){
  const nextID=()=>eventID+':'+(++serial);
  for(const c of commands){
    if(c.listID){if(!s.lists.some(l=>l.id===c.listID))throw Error('Unknown destination');s.selectedListID=c.listID;}
-   if(!c||!['NOOP','CONFIRM','CLARIFY','SHARE','QUERY','UNDO','ADD','UPDATE','REMOVE','NOTE','REPLACE','EDIT','PURCHASE','STOCK_SET','STOCK_LOW','STOCK_OUT','STOCK_UNCERTAIN','CONSUME','DISCARD','OPEN','DATE_SET','DATE_CLEAR','STOCK_MOVE','SUGGEST','REMIND'].includes(c.kind))throw Error('Unsupported action');
+   if(!c||!['NOOP','CONFIRM','CLARIFY','SHARE','QUERY','UNDO','ADD','UPDATE','REMOVE','NOTE','REPLACE','EDIT','MERGE_PURCHASE','EDIT_STOCK','PURCHASE','STOCK_SET','STOCK_LOW','STOCK_OUT','STOCK_UNCERTAIN','CONSUME','DISCARD','OPEN','DATE_SET','DATE_CLEAR','STOCK_MOVE','SUGGEST','REMIND'].includes(c.kind))throw Error('Unsupported action');
    if(['CONFIRM','CLARIFY'].includes(c.kind))throw Error(c.kind==='CONFIRM'?'Confirm destructive operation; nothing changed.':'Please clarify; nothing changed.');
    if(c.kind==='NOOP'||c.kind==='SHARE'){responses.push(c.message||'No changes.');continue;}
    if(c.structured&&(c.kind==='QUERY'||c.kind==='SUGGEST')){const all=s.inventory.concat(...s.lists.map(l=>l.items),s.purchases||[]);const rows=(c.queryIDs||[]).map(id=>{const x=all.find(x=>x.id===id);if(!x)throw Error('Stale query reference');return x;});responses.push(rows.length?rows.map(x=>[x.name,x.quantity===null?'quantity unknown':x.quantity,x.unit||'',x.quantityVerification||x.stock||x.status,x.purchasedBy?'purchased by '+x.purchasedBy:'',x.purchasedAt?'purchased '+x.purchasedAt:x.confirmedAt?'last confirmed '+x.confirmedAt:'confirmation unknown',x.date?x.date+' '+(x.dateSource||'recorded'):''].filter(Boolean).join(' — ')).join('\n'):'No matching record in the supplied context; absence is unconfirmed.');continue;}
@@ -190,8 +230,24 @@ function execute(input,commands,eventID,now){
      if(commands.length!==1)throw Error('Undo must be a separate request.');const previous=s.history.pop();if(!previous){responses.push('Nothing to undo.');continue;}Object.assign(s,previous.before);s.revision++;s.receipts.push(eventID);return {state:s,commands,status:'applied',message:'Undone.'};
    }
    const purchase=(s.purchases||[]).find(x=>x.id===c.targetID);
-   if(['ADD','UPDATE','REPLACE','EDIT','REMOVE','NOTE','PURCHASE','REMIND'].includes(c.kind)&&(!purchase?list(s).permission!=='edit':s.lists.find(l=>l.id===purchase.listID)?.permission!=='edit'))throw Error('This list is read-only.');
+   if(['ADD','UPDATE','REPLACE','EDIT','REMOVE','NOTE','PURCHASE','MERGE_PURCHASE','REMIND'].includes(c.kind)&&(!purchase?list(s).permission!=='edit':s.lists.find(l=>l.id===purchase.listID)?.permission!=='edit'))throw Error('This list is read-only.');
    if(c.product){if(!c.product.name||c.product.name.length>200||c.product.quantity!==null&&c.product.quantity!==undefined&&(!Number.isFinite(c.product.quantity)||c.product.quantity<0))throw Error('Invalid product');}
+   if(c.kind==='MERGE_PURCHASE'){
+     const other=(s.purchases||[]).find(x=>x.id===c.sourceID);
+     if(!purchase||!other||purchase.id===other.id||c.confirmed!==true||purchase.listID!==other.listID)throw Error('Choose two purchases and confirm which record to keep');
+     if(key(purchase.name)!==key(other.name)||['brand','size','unit','currency'].some(k=>purchase[k]!=null&&other[k]!=null&&String(purchase[k]).trim().toLowerCase()!==String(other[k]).trim().toLowerCase()))throw Error('Different products or specifications cannot merge');
+     purchase.mergedEvidence=[...(purchase.mergedEvidence||[]),copy(other)];
+     for(const k of ['brand','size','unit','quantity','merchant','currency','unitPriceMinor','totalMinor','purchasedAt'])if(purchase[k]==null&&other[k]!=null)purchase[k]=other[k];
+     s.purchases=s.purchases.filter(x=>x.id!==other.id);s.context={lastID:purchase.id,lastDomain:'purchase'};changed=true;continue;
+   }
+   if(c.kind==='EDIT_STOCK'){
+     const x=s.inventory.find(x=>x.id===c.targetID);if(!x||!c.product||!['unknown','present','low','out'].includes(c.stock))throw Error('Choose an inventory record');
+     for(const k of ['name','brand','size','quantity','unit','location'])x[k]=c.product[k]??null;
+     if(c.stock==='out'&&x.quantity!==null&&x.quantity!==0)throw Error('Out of stock cannot have a positive count');
+     x.stock=c.stock;x.quantityVerification=x.quantity===null?'unknown':c.confirmed===true?'confirmed':'estimated';
+     if(c.confirmed===true)x.confirmedAt=now;
+     s.context={lastID:x.id,lastDomain:'inventory'};changed=true;continue;
+   }
    if(c.kind==='ADD'){
      const l=list(s);const p=c.product;let x=l.items.find(x=>x.status!=='purchased'&&same(x,p));
      if(!x){x=Object.assign({id:nextID(),status:'pending'},p);l.items.push(x);changed=true;}
@@ -202,7 +258,7 @@ function execute(input,commands,eventID,now){
      if(c.kind==='REMOVE'){if(purchase)s.purchases=s.purchases.filter(y=>y.id!==x.id);else l.items=l.items.filter(y=>y.id!==x.id);}
      if(c.kind==='NOTE')x.note=c.note;
      if(c.kind==='REPLACE'){const p=c.product;if(!p)throw Error('Replacement required');if(l&&l.items.some(y=>y.id!==x.id&&y.status!=='purchased'&&same(y,p)))throw Error('Replacement would create ambiguous duplicate rows');x.name=p.name;x.brand=p.brand;x.size=p.size;if(p.quantity!==null)x.quantity=p.quantity;if(p.unit!==null)x.unit=p.unit;if(p.location!==null)x.location=p.location;}
-     if(c.kind==='EDIT'){if(purchase&&'purchasedAt'in c){if(c.purchasedAt!==null&&(!Number.isFinite(Date.parse(c.purchasedAt))||Date.parse(c.purchasedAt)>Date.parse(now)))throw Error('Invalid purchase date');x.purchasedAt=c.purchasedAt;}const p=c.product;if(!p)throw Error('Product required');if(l&&l.items.some(y=>y.id!==x.id&&y.status!=='purchased'&&same(y,p)))throw Error('Edit would duplicate a list row');for(const k of ['name','brand','size','quantity','unit','location'])x[k]=p[k]??null;}
+     if(c.kind==='EDIT'){if(purchase)Object.assign(purchase,purchaseFields(c,purchase));if(purchase&&'purchasedAt'in c){if(c.purchasedAt!==null&&(!Number.isFinite(Date.parse(c.purchasedAt))||Date.parse(c.purchasedAt)>Date.parse(now)))throw Error('Invalid purchase date');x.purchasedAt=c.purchasedAt;}const p=c.product;if(!p)throw Error('Product required');if(l&&l.items.some(y=>y.id!==x.id&&y.status!=='purchased'&&same(y,p)))throw Error('Edit would duplicate a list row');for(const k of ['name','brand','size','quantity','unit','location'])x[k]=p[k]??null;}
      if(c.kind==='UPDATE'){if(c.quantity!==null){if(!Number.isFinite(c.quantity)||c.quantity<0)throw Error('Invalid amount');x.quantity=c.quantity;}if(c.unit)x.unit=units[c.unit]||c.unit;if(c.name)x.name=c.name;}
      s.context=c.kind==='REMOVE'?{}:{lastID:x.id,lastDomain:purchase?'purchase':'list'};changed=true;continue;
    }
@@ -216,7 +272,7 @@ function execute(input,commands,eventID,now){
      }
      if(p.quantity===0)throw Error('Purchase quantity must be positive or unknown');
      if(c.purchasedAt!==undefined&&c.purchasedAt!==null&&(!Number.isFinite(Date.parse(c.purchasedAt))||Date.parse(c.purchasedAt)>Date.parse(now)))throw Error('Invalid purchase date');
-     const record=Object.assign({},p,{id:nextID(),status:'recorded',recordedAt:now,purchasedAt:c.purchasedAt??null,purchaseEvent:eventID,listID:l.id,listItemID:row?.id||null});
+     const record=Object.assign({},p,purchaseFields(c),{id:nextID(),status:'recorded',recordedAt:now,purchasedAt:c.purchasedAt??null,purchaseEvent:eventID,listID:l.id,listItemID:row?.id||null});
      if(!s.purchases)s.purchases=[];s.purchases.push(record);s.context={lastID:record.id,lastDomain:'purchase'};changed=true;continue;
    }
    if(c.kind==='REMIND')throw Error('Reminder delivery is not connected; review the reminder separately.');
@@ -250,5 +306,5 @@ function execute(input,commands,eventID,now){
  return {state:s,commands,status:changed?'applied':'unchanged',message:responses.join('\n')||(changed?'Saved. You can correct this or say undo.':'No changes.')};
 }
 function handle(state,text,eventID,now){try{return execute(state,interpret(state,text),eventID,now);}catch(e){return {state:copy(state),commands:[{kind:/Confirm destructive/.test(e.message)?'CONFIRM':'CLARIFY'}],status:'clarify',message:e.message};}}
-const api={empty,interpret,execute,handle,product,validateState};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
+const api={empty,interpret,execute,handle,product,validateState,purchaseSummary,priceComparisons,duplicatePurchases};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

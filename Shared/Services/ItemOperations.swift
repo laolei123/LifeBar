@@ -139,7 +139,7 @@ final class ItemOperations {
                 case .query: continue // Read-only: no log, sequence, or Undo slot.
                 case .recordPurchase(let snapshot):
                     let record = try snapshot.makeItem().lifecycleRecord()
-                    purchaseCommands.append(["kind": "PURCHASE", "product": ["name": snapshot.name,
+                    purchaseCommands.append(["kind": "PURCHASE", "sourceKind": "voice", "product": ["name": snapshot.name,
                         "brand": record.product.brand.map { $0 as Any } ?? NSNull(),
                         "size": record.product.size.map { $0 as Any } ?? NSNull(),
                         "location": record.storage.location.map { $0 as Any } ?? NSNull(),
@@ -555,9 +555,9 @@ final class ItemOperations {
                 item.name = name
                 item.householdData = try HouseholdVoiceRuntime.data(value)
                 var record = try item.lifecycleRecord()
-                if let brand = value["brand"] as? String { record.product.brand = brand }
-                if let size = value["size"] as? String { record.product.size = size }
-                if let location = value["location"] as? String { record.storage.location = location }
+                if value["brand"] != nil { record.product.brand = value["brand"] as? String }
+                if value["size"] != nil { record.product.size = value["size"] as? String }
+                if value["location"] != nil { record.storage.location = value["location"] as? String }
                 if let opened = value["openedAt"] as? String, let date = iso.date(from: opened) {
                     guard date <= now else { throw Failure.invalidInput }
                     record.openingState = .opened
@@ -617,9 +617,12 @@ final class ItemOperations {
                 value["id"] = snapshot.id.uuidString.lowercased()
                 value["name"] = snapshot.name
                 value["status"] = snapshot.statusRaw
-                for key in ["quantity", "unit", "brand", "size", "location"] where value[key] == nil { value[key] = NSNull() }
-                if value["stock"] == nil { value["stock"] = "unknown" }
                 let record = try snapshot.makeItem().lifecycleRecord()
+                if value["brand"] == nil { value["brand"] = record.product.brand.map { $0 as Any } ?? NSNull() }
+                if value["size"] == nil { value["size"] = record.product.size.map { $0 as Any } ?? NSNull() }
+                if value["location"] == nil { value["location"] = record.storage.location.map { $0 as Any } ?? NSNull() }
+                for key in ["quantity", "unit"] where value[key] == nil { value[key] = NSNull() }
+                if value["stock"] == nil { value["stock"] = "unknown" }
                 value["recordRevision"] = record.revision
                 if value["date"] == nil, let date = record.dates.last, let day = date.dateOnly {
                     value["date"] = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
@@ -628,6 +631,16 @@ final class ItemOperations {
                 }
                 return value
             }
+    }
+    func householdState() throws -> [String: Any] {
+        refresh()
+        var state = try householdWorkspace().map { try HouseholdVoiceRuntime.object($0.payload) } ?? HouseholdVoiceRuntime().call("empty", arguments: [])
+        state["inventory"] = try householdProjections(readAll())
+        return state
+    }
+    func householdReport(_ method: String, arguments: [Any]) throws -> [String: Any] {
+        guard ["purchaseSummary", "priceComparisons", "duplicatePurchases"].contains(method) else { throw Failure.invalidInput }
+        return try HouseholdVoiceRuntime().call(method, arguments: [householdState()] + arguments)
     }
     func executeHouseholdLLM(text: String, eventID: UUID, planningID: UUID, client: VoiceLLMClient, at now: Date = .now) async throws -> String {
         if try hasApplied(eventID) { return "Already saved. No duplicate purchase was created." }
