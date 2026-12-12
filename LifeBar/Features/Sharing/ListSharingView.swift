@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import PDFKit
 import CoreText
+import UIKit
 import UniformTypeIdentifiers
 
 @MainActor
@@ -13,6 +14,7 @@ struct ListSharingView: View {
     @State private var error: String?
     var body: some View {
         List {
+            NavigationLink("Editable web link (Free)") { WebListSharingView(listID: listID) }
             Section("Share this shopping list") {
                 Text(export["text"] as? String ?? "Loading list…")
                 Button("Share plain text") { share { [export["text"] as? String ?? ""] } }
@@ -49,7 +51,7 @@ struct ListSharingView: View {
         let font = UIFont.preferredFont(forTextStyle: .body)
         let style: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.black]
         let content = NSAttributedString(string: text, attributes: style)
-        let framesetter = CTFramesetterCreateWithAttributedString(content)
+        let framesetter = CTFramesetterCreateWithAttributedString(content as CFAttributedString)
         return UIGraphicsPDFRenderer(bounds: page).pdfData { renderer in
             var offset = 0
             repeat {

@@ -639,7 +639,7 @@ final class ItemOperations {
         return state
     }
     func householdReport(_ method: String, arguments: [Any]) throws -> [String: Any] {
-        guard ["purchaseSummary", "priceComparisons", "duplicatePurchases", "exportList", "suggestions"].contains(method) else { throw Failure.invalidInput }
+        guard ["purchaseSummary", "priceComparisons", "duplicatePurchases", "exportList", "suggestions", "sharedList"].contains(method) else { throw Failure.invalidInput }
         return try HouseholdVoiceRuntime().call(method, arguments: [householdState()] + arguments)
     }
     func executeHouseholdLLM(text: String, eventID: UUID, planningID: UUID, client: VoiceLLMClient, at now: Date = .now) async throws -> String {

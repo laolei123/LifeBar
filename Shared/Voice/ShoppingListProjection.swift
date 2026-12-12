@@ -25,6 +25,7 @@ struct ShoppingListProjection {
     let canEdit: Bool
     let rows: [Row]
     let purchases: [Row]
+    var completed: [Row] = []
     static func read(_ data: Data?) -> ShoppingListProjection? {
         let object: [String: Any]
         if let data {
@@ -48,7 +49,7 @@ struct ShoppingListProjection {
         let purchases = (object["purchases"] as? [[String: Any]] ?? []).filter { $0["listID"] as? String == id }.reversed().compactMap(row)
         guard Set(rows.map(\.id) + purchases.map(\.id)).count == rows.count + purchases.count else { return nil }
         return ShoppingListProjection(id: id, title: name, revision: revision,
-            canEdit: list["permission"] as? String == "edit", rows: rows, purchases: purchases)
+            canEdit: list["permission"] as? String == "edit", rows: rows, purchases: purchases, completed: items.filter { $0["status"] as? String == "checked" }.compactMap(row))
     }
 }
 
@@ -71,6 +72,8 @@ struct HouseholdEntryDraft: Identifiable, Codable {
     var isInventory = false
     var stock = "unknown"
     var confirmStock = false
+    var sourceEvidence: String? = nil
+    var originalPurchaseDate: String? = nil
     var hasPurchaseDate: Bool
     var purchaseDate: Date
     init(list: ShoppingListProjection, row: ShoppingListProjection.Row? = nil, isPurchase: Bool = false, newRecord: Bool = false) {
@@ -81,11 +84,13 @@ struct HouseholdEntryDraft: Identifiable, Codable {
         brand = row?.product["brand"] as? String ?? ""
         size = row?.product["size"] as? String ?? ""
         location = row?.product["location"] as? String ?? ""
+        sourceEvidence = row?.metadata["sourceText"] as? String
         merchant = row?.metadata["merchant"] as? String ?? ""
         currency = row?.metadata["currency"] as? String ?? "USD"
         unitPrice = RecordedMoney.editable((row?.metadata["unitPriceMinor"] as? NSNumber)?.int64Value, currency: currency)
         total = RecordedMoney.editable((row?.metadata["totalMinor"] as? NSNumber)?.int64Value, currency: currency)
-        let date = row?.purchasedAt.flatMap { ISO8601DateFormatter().date(from: $0) }
+        originalPurchaseDate = row?.purchasedAt
+        let date = row?.purchasedAt.flatMap(RecordedPurchaseDate.parse)
         hasPurchaseDate = date != nil; purchaseDate = date ?? .now
     }
     @MainActor
@@ -115,7 +120,11 @@ struct HouseholdEntryDraft: Identifiable, Codable {
                         "brand": optional(brand), "size": optional(size), "location": optional(location)]]
         if isInventory { command["stock"] = stock; command["confirmed"] = confirmStock }
         if isPurchase {
-            command["purchasedAt"] = hasPurchaseDate ? ISO8601DateFormatter().string(from: purchaseDate) as Any : NSNull()
+            if hasPurchaseDate {
+                if let originalPurchaseDate, RecordedPurchaseDate.parse(originalPurchaseDate) == purchaseDate { command["purchasedAt"] = originalPurchaseDate }
+                else { command["purchasedAt"] = RecordedPurchaseDate.civil(purchaseDate) }
+            } else { command["purchasedAt"] = NSNull() }
+            command["timeZone"] = TimeZone.current.identifier
             command["merchant"] = optional(merchant)
             let price = try RecordedMoney.parse(unitPrice, currency: currency), amount = try RecordedMoney.parse(total, currency: currency)
             command["currency"] = price == nil && amount == nil ? NSNull() : currency as Any
@@ -149,5 +158,19 @@ enum RecordedMoney {
     static func display(_ minor: Int64, currency: String) -> String {
         let formatter = NumberFormatter(); formatter.numberStyle = .currency; formatter.currencyCode = currency
         return formatter.string(from: NSDecimalNumber(decimal: Decimal(minor) / Decimal(currency == "JPY" ? 1 : 100))) ?? "\(currency) \(editable(minor, currency: currency))"
+    }
+}
+
+enum RecordedPurchaseDate {
+    static func parse(_ raw: String) -> Date? {
+        let iso = ISO8601DateFormatter()
+        if let date = iso.date(from: raw) { return date }
+        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = iso.date(from: raw) { return date }
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "yyyy-MM-dd"; formatter.isLenient = false
+        guard let date = formatter.date(from: raw), formatter.string(from: date) == raw else { return nil }; return date
+    }
+    static func civil(_ date: Date) -> String {
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "yyyy-MM-dd"; return formatter.string(from: date)
     }
 }

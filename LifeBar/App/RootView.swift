@@ -37,6 +37,8 @@ struct RootView: View {
                     if Config.householdVoiceEnabled { Button("Review lifecycle commands") { lifecycleCommandSheet = true } }
                     Button("Import photo, receipt or text", systemImage: "camera") { incomingFile = nil; importPresented = true }
                     NavigationLink("Purchase history and recorded spending") { PurchaseHistoryView() }
+                    NavigationLink("Free and Pro") { SubscriptionView() }
+                    NavigationLink("Manage shopping lists") { ShoppingListsView() }
                     NavigationLink("Reminder settings") { ReminderSettingsView() }
                     Button("Add with a date") { prepareEditor(nil) }
                 } footer: { Text("A name is enough. Everything else can wait.") }
@@ -54,8 +56,8 @@ struct RootView: View {
                                     entryLabel(row)
                                 }.buttonStyle(.plain).disabled(!list.canEdit)
                                 Spacer()
-                                Button("Bought", systemImage: "checkmark.circle") {
-                                    householdAction(["kind": "PURCHASE", "listID": list.id, "targetID": row.id, "product": row.product], revision: list.revision)
+                                Button("Check off", systemImage: "checkmark.circle") {
+                                    householdAction(["kind": "CHECK_LIST", "listID": list.id, "targetID": row.id], revision: list.revision)
                                 }.buttonStyle(.borderless).disabled(!list.canEdit)
                             }
                             .swipeActions {
@@ -67,6 +69,13 @@ struct RootView: View {
                         }
                         if list.canEdit {
                             Button("Add shopping item", systemImage: "plus") { householdEditor = HouseholdEntryDraft(list: list) }
+                        }
+                    }
+                    if !list.completed.isEmpty {
+                        Section("Checked off — no purchase assumed") {
+                            ForEach(list.completed) { row in
+                                HStack { entryLabel(row); Spacer(); Button("Return to list") { householdAction(["kind": "UNCHECK_LIST", "listID": list.id, "targetID": row.id], revision: list.revision) }.disabled(!list.canEdit) }
+                            }
                         }
                     }
                     Section {

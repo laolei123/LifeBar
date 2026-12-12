@@ -1,28 +1,32 @@
-# Project status
+# Project status — continuous V1 source delivery
 
-Updated: 2026-12-12. Current stage: continuous V1 delivery; stock metadata, independent purchase finances, price comparisons, recorded-spending and explicit duplicate merge source implemented; portable checks pass; native/runtime and actual AI acceptance blocked. New LLM entry remains disabled. No product/release acceptance.
+Updated 2026-12-12. Owner authorized continuous in-scope delivery without per-small-feature pauses; AGENTS.md and CURRENT_TASK.md reflect it. Four substantive stages have been implemented/synchronized after ba7f6a1. This file is a pre-push snapshot; final reply provides the exact verified GitHub SHA. No product/release acceptance.
 
-- Starting synchronized/reviewed baseline: 910ba407d6ee6247bf109a2be8eef6e42c6ca718. This stage's exact SHA is the containing development commit; completion reply provides verified GitHub/local SHA and link.
-- Owner accepted prior GitHub synchronization/source review and authorized MVP implementation plus standing safe development-branch pushes. Rules are persisted in AGENTS.md. ChatGPT reviews/accepts; Codex implements/tests/fixes. No main merge/force push/deletion.
-
-| Area | Actual state |
+| V1 module | Actual status |
 | --- | --- |
-| Purchase vs stock/LifeBar | Portable executor writes purchase records only; no automatic stock or lifecycle. Existing stock/date/assets/history retained; no new entity/schema. Legacy Quick update bridge updated in source, native execution pending |
-| Direct native corrections | Shopping/purchase add/edit/delete/Bought, optional metadata clearing, stale editor guard and common Undo source integrated outside AI flag. Existing inventory/LifeBar editor/completion plus undoable removal retained. Native UI uncompiled |
-| Structured AI context | Relevant bounded historical purchase IDs support correction/query; purchases cannot be stock targets. Local contract tests pass; real provider understanding unmeasured |
-| Offline basics | Existing local writer/manual/lifecycle paths preserved; new shopping/purchase path requires no network in source. Device/offline runtime still unverified |
-| Verification | 114 Worker + 41 portable reducer + 38 benchmark-tool tests pass (193 total local tests). TypeScript/static/60-file Swift grammar checks pass. 138 Swift XCTest methods exist but none executed here |
-| Real Gemini/OpenAI comparison | 0 calls. Discovery and paired benchmark preflight BLOCKED: keys, candidate IDs and verified prices missing. USD 10 total already approved; one shared ledger, no mock accuracy/winner |
-| Mac/iOS | Owner has no Mac currently; Linux has no Swift/Xcode/XcodeGen/Simulator. No compilation, Swift XCTest, disk migration or physical-device voice test |
-| Release-critical lifecycle | Per-batch expiry and automatic expiration/replacement LifeBars remain mandatory and source retained; refresh/migration/runtime gates not yet verified |
-| Other MVP work | Camera/library/handwriting/PDF/text/CSV/Open In/paste and editable multi-page receipt draft source are now integrated, along with real gated multimodal provider transport. Hardware/OCR quality and actual API remain unverified. Selected-list text/CSV/PDF/image sharing/printing, grounded optional suggestions, UserNotifications scheduling and a WidgetKit extension are source-integrated; all native runtime remains unverified. Editable web collaboration and StoreKit are next. Stock metadata/optional purchase prices, strict comparison, recorded totals and explicit merge are source-integrated, not native-runtime accepted |
+| Lists and household stock | Create/select/rename/reversible archive; check off independently of purchases; editable quantity/unit/brand/spec/location/stock evidence and location filter. Portable logic tested; native UI uncompiled |
+| Independent purchase history | Merchant, exact product/spec, optional unit price/paid amount/currency/date. Integer money; no stock/LifeBar inference. Direct corrections/delete/Undo source integrated |
+| Core edit/delete/Undo | Existing transactional snapshots/receipts preserved; list/stock/purchase edits, merges, archive and sync use common writer. Pre-save capture row Undo added. Native disk/runtime still unverified |
+| Photo/library/handwriting/text/app import | AVFoundation/Photos/Vision, protected recoverable drafts, PDF/text/CSV/Open In/paste and real gated multimodal provider path. No actual image/device/model quality claim |
+| Multi-image receipts | Ordered source pages, explicit boundary-overlap option, editable lines, original evidence retained. Raw line amounts do not become invented paid totals. Local parser is basic; real AI receipt acceptance pending |
+| Basic dedup/merge | Stable source/event/line fingerprints plus explicit cross-input merge preserving evidence. No complex automatic matching. Known-document reinterpretation fails closed |
+| Historical price comparison | Strict matching known name/brand/spec/unit/currency + recorded unit price/date; unknown variants excluded. Portable tests pass |
+| Monthly/yearly recorded spending | Actual recorded paid item totals only; currencies separate; unknown date/amount excluded; date-only months stable. Merge/Undo changes totals consistently |
+| LifeBars/reminders/widgets | Existing expiry/replacement engines retained. Native optional scheduling and WidgetKit/App Group target added; no device delivery/timeline or migration proof |
+| Static and editable list sharing | Text/CSV/PDF/image/print source + permissioned editable web backend/native publish/refresh/revoke. Free basic collaboration. Backend unit tests pass; not deployed or browser E2E verified |
+| Basic smart suggestions | Grounded recorded low/out and repeat-purchase ideas; adopt as plan, dismiss/ignore/Undo, never current-stock claims |
+| Trial / monthly/yearly Pro | StoreKit source flow + independent server-verified allowance readback. Actual products/prices/Apple verification/provisioning/legal configuration missing; no billing/subscription acceptance |
 
-The 300-case comparison retains the same utterances; 20 purchase-containing expectations now assert history-only records under the owner's explicit rule. Those local oracle checks are not model results. Original exposed 550/failed V1 heldout and known-data local metrics remain historical, not new acceptance.
+## Evidence
 
-Next: secure server key configuration and current model/rate verification, actual paired comparison within USD 10; obtain Mac access and run existing build/XCTest/migration/device commands in parallel. Continue the owner-authorized V1 modules without per-feature pauses, without adding architecture/test frameworks. Independent review still gates acceptance/release. README contains actionable setup commands; DEV_REPORT.md contains this stage's precise limitations. Independent REVIEW_REPORT.md is untouched.
+120 Worker + 45 portable core + 38 benchmark-tool tests pass (203 local tests). TypeScript/static contracts and Swift grammar for 64 files pass; 138 XCTest methods inventoried, not executed. Shared-page JS syntax and Wrangler local dry-run bundle pass. No actual cloud deployment/migration, live website/Apple/provider interoperability or iOS build/runtime.
 
-This is a pre-push snapshot; each complete stage is safety-reviewed, committed, normally pushed only to feat/household-shopping-assistant, and remote SHA checked against local HEAD. The completion reply supplies the actual read-back result. Continuous in-scope development is authorized; release, extra costs, destructive migration and scope expansion are not.
+Stages already verified on GitHub: 0a0cdd3 (purchase/stock/reporting), 2def66f (capture/import), 6712bda (exports/suggestions/system surfaces). Current web/StoreKit/data-safety stage is the containing commit; exact final SHA is read back after push. All source stages preserve existing entities, IDs, evidence/assets/history and non-destructive compatibility. No sensitive user material or API key is included; no main merge/force/deletion.
 
-Capture stage: no default quantity/category/storage invented; original OCR/pages and protected image evidence retained. Explicit overlap toggle and stable receipt-line fingerprints guard duplicates. New optional draft fields preserve existing decoders; no new database entity. See DEV_REPORT.md for exact limitations.
+## Release blockers / next
 
-System surfaces stage: real native APIs and WidgetKit target are present, using the existing lifecycle engine and protected projections only. No API key, paid request or service deployment was added. Details/limits are in DEV_REPORT.md.
+- Real semantic calls **0**: configure secure Gemini/OpenAI secrets, accessible candidates/current rates and run the existing paired test under one USD 10 total ledger. No mock accuracy or winner.
+- Owner has no Mac; environment lacks Swift/Xcode/XcodeGen/Simulator. Compilation, Swift XCTest, backed-up disk migration/reopen, physical voice/OCR, widgets/notifications and subscription sandbox remain mandatory.
+- Online shipping needs deployed Worker bindings plus a trusted App Attest/StoreKit verifier and secure app-proxy credential provisioning. No insecure bypass or pretend working service.
+- Owner must supply actual Apple team/App Store product/pricing/trial/legal settings and service/account access before release. No fee/deployment/account purchase was incurred or authorized by source completion.
+- Continue independent source review/fixes and live acceptance when prerequisites arrive. Within-scope independent work is authorized without repeated confirmation; major security/product decisions, destructive migration or extra cost still require owner input. The new AI entry stays disabled until release gates pass. REVIEW_REPORT.md remains independent.

@@ -22,7 +22,7 @@ actor ImageProcessor {
         do {
             try VNImageRequestHandler(cgImage: image).perform([request])
             let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
-            return ProcessedCapture(jpeg: output as Data, text: String(text.prefix(16000)), ocrWarning: nil)
+            return ProcessedCapture(jpeg: output as Data, text: String(text.prefix(16000)), ocrWarning: text.count > 16000 ? "OCR text was shortened. Original image evidence is retained; split a very long image into pages." : nil)
         } catch {
             return ProcessedCapture(jpeg: output as Data, text: "", ocrWarning: "Local OCR could not read this image. Cloud parsing or manual review is still available.")
         }

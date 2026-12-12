@@ -1,3 +1,5 @@
+import {handleSharing} from './sharing/lists';
+export {SharedListCoordinator} from './sharing/lists';
 import voiceContract from '../../Shared/Voice/VoicePlanV2.js';
 export { VoicePlanCoordinator } from './voice/coordinator';
 import { z } from 'zod';
@@ -30,13 +32,15 @@ export function createApp(dependencies: Dependencies = {}) {
     };
     try {
       const path = new URL(request.url).pathname;
+      if(path.startsWith('/s/')||path.startsWith('/v2/shared-lists')){const shared=await handleSharing(request,env,dependencies.verifier);if(shared)return shared;}
       if (path === '/v1/health') {
         if (request.method !== 'GET') throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Use GET.');
         return respond({ status: 'ok', service: 'lifebar-worker', timestamp: now.toISOString() });
       }
       const captureV2 = path === '/v2/capture/plan';
       const voiceV2 = path === '/v2/voice/plan' || captureV2;
-      const endpoint = path === '/v1/vision/parse' || captureV2 ? 'vision' : (path === '/v1/nl/parse' || voiceV2) ? 'nl' : null;
+      const entitlements = path === '/v2/entitlements';
+      const endpoint = path === '/v1/vision/parse' || captureV2 ? 'vision' : (path === '/v1/nl/parse' || voiceV2 || entitlements) ? 'nl' : null;
       if (!endpoint) throw new ApiError(404, 'NOT_FOUND', 'Endpoint not found.');
       if (request.method !== 'POST') throw new ApiError(405, 'METHOD_NOT_ALLOWED', 'Use POST.');
       const secret = request.headers.get('X-App-Secret');
@@ -63,6 +67,7 @@ export function createApp(dependencies: Dependencies = {}) {
       if (identity.deviceId !== deviceId || !['free', 'pro'].includes(identity.tier))
         throw new ApiError(401, 'ATTESTATION_FAILED', 'Device verification failed.');
       quota = await service.peek(identity, endpoint);
+      if(entitlements)return respond({tier:identity.tier,vision:await service.peek(identity,'vision'),nl:await service.peek(identity,'nl')});
       const contentType = request.headers.get('Content-Type') ?? '';
       if (endpoint === 'vision' && !captureV2) {
         const parsed = await parseVision(bytes, contentType);

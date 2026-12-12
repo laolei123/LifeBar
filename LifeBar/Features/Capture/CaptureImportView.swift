@@ -13,8 +13,11 @@ struct CaptureImportView: View {
     @State private var draftID = UUID()
     @State private var pages: [InputDraftPage] = []
     @State private var text = ""
+    @State private var parsedText = ""
     @State private var receipt = false
     @State private var overlap = false
+    @State private var finalLineAmounts = false
+    @AppStorage("capture.autoSaveClearAI") private var autoSaveClearAI = true
     @State private var merchant = ""
     @State private var currency = "USD"
     @State private var dateKnown = false
@@ -29,6 +32,8 @@ struct CaptureImportView: View {
     @State private var notice: String?
     @State private var error: String?
     @State private var rowEditor: HouseholdEntryDraft?
+    @State private var previousRows: [HouseholdEntryDraft]?
+    @State private var previousEvidence: [ImportEvidence]?
     private var directory: URL { URL.applicationSupportDirectory.appendingPathComponent("LifeBarCaptureDrafts", isDirectory: true) }
     private var store: InputDraftStore { InputDraftStore(directory: directory) }
     private var operations: ItemOperations { ItemOperations(container: context.container) }
@@ -47,12 +52,14 @@ struct CaptureImportView: View {
                     if !pages.isEmpty { Text("\(pages.count) pages/images retained locally. Original OCR text stays available.").font(.caption) }
                     if pages.count > 1 { Toggle("Remove identical overlapping page boundaries", isOn: $overlap) }
                     Button("Read editable rows") { parse() }.disabled(busy || text.isEmpty && pages.isEmpty)
-                    if Config.householdVoiceEnabled && !pages.isEmpty { Button("Recognize with configured AI") { Task { await recognizeOnline() } }.disabled(busy) }
+                    if Config.householdVoiceEnabled && !pages.isEmpty { Toggle("Save clear, grounded AI results automatically", isOn: $autoSaveClearAI); Button("Recognize with configured AI") { Task { await recognizeOnline() } }.disabled(busy) }
                     Text("Photos and handwriting use on-device Apple Vision. Local receipt parsing is a basic draft; unreadable or ambiguous fields stay editable, not verified AI facts.").font(.footnote).foregroundStyle(.secondary)
                 }
                 if receipt {
                     Section("Receipt details — optional") {
-                        TextField("Store", text: $merchant)
+                        Toggle("Printed item-line amounts are final amounts paid", isOn: $finalLineAmounts)
+                    Text("Leave this off if discounts, tax, deposits or other adjustments make the item amounts uncertain. Unknown paid totals stay excluded from spending reports.").font(.footnote)
+                    TextField("Store", text: $merchant)
                         Picker("Currency for visible amounts", selection: $currency) { ForEach(RecordedMoney.currencies, id: \.self) { Text($0).tag($0) } }
                         Toggle("Purchase date is known", isOn: $dateKnown)
                         if dateKnown { DatePicker("Purchased", selection: $purchaseDate, in: ...Date.now, displayedComponents: .date) }
@@ -60,6 +67,7 @@ struct CaptureImportView: View {
                 }
                 if !rows.isEmpty {
                     Section("Editable results") {
+                        if previousRows != nil { Button("Undo draft edit") { rows = previousRows ?? rows; evidence = previousEvidence ?? evidence; previousRows = nil; previousEvidence = nil; Task { await persist() } } }
                         ForEach(rows) { row in
                             Button(row.name) { rowEditor = row }
                                 .swipeActions { Button("Delete", role: .destructive) { remove(row.id) } }
@@ -71,9 +79,10 @@ struct CaptureImportView: View {
                 if let notice { Text(notice).font(.footnote) }
                 if let error { Text(error).foregroundStyle(.red) }
             }
+            .disabled(busy)
             .navigationTitle("Photo and text import")
-            .toolbar { Button("Done") { Task { await persist(); dismiss() } }.disabled(busy) }
-            .interactiveDismissDisabled(busy)
+            .toolbar { Button("Done") { Task { if await persist() { dismiss() } } }.disabled(busy) }
+            .interactiveDismissDisabled(busy || !text.isEmpty || !pages.isEmpty || !rows.isEmpty)
             .task {
                 do {
                     if let incomingURL { try await readFile(incomingURL) }
@@ -82,13 +91,24 @@ struct CaptureImportView: View {
                         if let data = saved.reviewData {
                             let review = try JSONDecoder().decode(ImportReview.self, from: data)
                             rows = review.rows; evidence = review.evidence; merchant = review.merchant; currency = review.currency
-                            dateKnown = review.dateKnown; purchaseDate = review.purchaseDate; csv = review.csv
+                            dateKnown = review.dateKnown; purchaseDate = review.purchaseDate; csv = review.csv; finalLineAmounts = review.finalAmounts ?? false
                         }
+                        parsedText = text
                         notice = "Recovered your unfinished local import. Review before saving."
                     }
                 } catch { self.error = error.localizedDescription }
             }
+            .task(id: text) { do { try await Task.sleep(for: .milliseconds(350)); await persist() } catch { /* Newer typing cancels an obsolete draft save. */ } }
+            .onChange(of: text) { _, value in if !rows.isEmpty && value != parsedText { rows = []; evidence = []; previousRows = nil; previousEvidence = nil; notice = "Source text changed. Read editable rows again before saving." } }
             .onChange(of: receipt) { _, new in if rows.contains(where: { $0.isPurchase != new }) { rows = []; evidence = [] } }
+            .onChange(of: finalLineAmounts) { _, value in
+                for index in rows.indices where index < evidence.count {
+                    if let amount = evidence[index].lineAmountMinor {
+                        let prior = RecordedMoney.editable(amount, currency: "USD")
+                        if rows[index].total.isEmpty || rows[index].total == prior { rows[index].total = value ? prior : "" }
+                    }
+                }
+            }
             .onChange(of: merchant) { old, new in for i in rows.indices where rows[i].merchant == old { rows[i].merchant = new } }
             .onChange(of: currency) { old, new in for i in rows.indices where rows[i].currency == old { rows[i].currency = new } }
             .onChange(of: dateKnown) { old, new in for i in rows.indices where rows[i].hasPurchaseDate == old { rows[i].hasPurchaseDate = new } }
@@ -98,7 +118,7 @@ struct CaptureImportView: View {
             .sheet(item: $rowEditor) { row in
                 HouseholdEntryEditor(draft: row) { updated in
                     guard let index = rows.firstIndex(where: { $0.id == updated.id }) else { throw ItemOperations.Failure.invalidInput }
-                    _ = try updated.command(); rows[index] = updated; Task { await persist() }
+                    _ = try updated.command(); previousRows = rows; previousEvidence = evidence; rows[index] = updated; Task { await persist() }
                 }
             }
             .fileImporter(isPresented: $files, allowedContentTypes: [.plainText, .commaSeparatedText, .image, .pdf]) { result in
@@ -106,10 +126,12 @@ struct CaptureImportView: View {
             }
         }
     }
-    private func persist() async {
+    @discardableResult
+    private func persist() async -> Bool {
+        if text.isEmpty && pages.isEmpty && rows.isEmpty { return true }
         do { try await store.save(InputDraft(id: draftID, method: receipt ? .receipt : .list, text: text,
-            imageReferences: pages.compactMap(\.imageReference), pages: pages, reviewData: try JSONEncoder().encode(ImportReview(rows: rows, evidence: evidence, merchant: merchant, currency: currency, dateKnown: dateKnown, purchaseDate: purchaseDate, csv: csv)), updatedAt: .now)) }
-        catch { self.error = "Draft could not be saved: " + error.localizedDescription }
+            imageReferences: pages.compactMap(\.imageReference), pages: pages, reviewData: try JSONEncoder().encode(ImportReview(rows: rows, evidence: evidence, merchant: merchant, currency: currency, dateKnown: dateKnown, purchaseDate: purchaseDate, csv: csv, finalAmounts: finalLineAmounts)), updatedAt: .now)); return true }
+        catch { self.error = "Draft could not be saved: " + error.localizedDescription; return false }
     }
     private func addImage(_ data: Data) async {
         guard pages.count < 30 else { error = "Use at most 30 pages per document."; return }
@@ -121,7 +143,7 @@ struct CaptureImportView: View {
             try processed.jpeg.write(to: directory.appendingPathComponent(filename), options: [.atomic, .completeFileProtection])
             pages.append(InputDraftPage(id: UUID(), text: processed.text, imageReference: filename))
             text = pages.map(\.text).joined(separator: "\n")
-            rows = []; evidence = []; notice = processed.ocrWarning; await persist()
+            rows = []; evidence = []; previousRows = nil; previousEvidence = nil; notice = processed.ocrWarning; await persist()
         } catch { self.error = error.localizedDescription }
     }
     private func readFile(_ url: URL) async throws {
@@ -146,24 +168,27 @@ struct CaptureImportView: View {
             guard let list = ShoppingListProjection.read(try HouseholdVoiceRuntime.data(state)) else { throw ItemOperations.Failure.invalidInput }
             let inputPages = pages.isEmpty || text != pages.map(\.text).joined(separator: "\n") ? [text] : pages.map(\.text)
             let output = try HouseholdVoiceRuntime().call("importRows", arguments: [inputPages, csv ? "csv" : receipt ? "receipt" : "list", overlap])
+            previousRows = nil; previousEvidence = nil
             let values = output["rows"] as? [[String: Any]] ?? []
-            evidence = values.map { ImportEvidence(lineID: $0["sourceLineID"] as? String ?? "", text: $0["sourceText"] as? String ?? "") }
+            evidence = values.map { ImportEvidence(lineID: $0["sourceLineID"] as? String ?? "", text: $0["sourceText"] as? String ?? "", lineAmountMinor: ($0["lineAmountMinor"] as? NSNumber)?.int64Value) }
             rows = values.map { value in
                 var row = HouseholdEntryDraft(list: list, isPurchase: receipt)
                 row.name = value["name"] as? String ?? ""
+                row.sourceEvidence = value["sourceText"] as? String
                 row.brand = value["brand"] as? String ?? ""; row.size = value["size"] as? String ?? ""
                 row.unit = value["unit"] as? String ?? ""; row.location = value["location"] as? String ?? ""
                 row.quantity = (value["quantity"] as? NSNumber)?.stringValue ?? ""
                 row.merchant = value["merchant"] as? String ?? merchant; row.hasPurchaseDate = dateKnown; row.purchaseDate = purchaseDate
+                if finalLineAmounts, let amount = value["lineAmountMinor"] as? NSNumber { row.total = RecordedMoney.editable(amount.int64Value, currency: "USD") }
                 if let amount = value["totalMinor"] as? NSNumber { row.total = RecordedMoney.editable(amount.int64Value, currency: "USD") }
                 row.currency = value["currency"] as? String ?? currency
                 if let raw = value["purchasedAt"] as? String {
-                    let formatter = ISO8601DateFormatter()
-                    if let date = formatter.date(from: raw) { row.hasPurchaseDate = true; row.purchaseDate = date }
+                    if let date = RecordedPurchaseDate.parse(raw) { row.hasPurchaseDate = true; row.purchaseDate = date; row.originalPurchaseDate = raw }
                 }
                 if let price = value["unitPriceMinor"] as? NSNumber { row.unitPrice = RecordedMoney.editable(price.int64Value, currency: row.currency) }
                 return row
             }
+            parsedText = text
             Task { await persist() }
             notice = "\(rows.count) editable rows. \(output["overlapRemoved"] as? Int ?? 0) overlapping lines removed by your selected option."
             if receipt && rows.isEmpty { notice = "No reliable item/amount lines found. Edit the source text or use manual purchase entry; nothing was saved." }
@@ -189,6 +214,7 @@ struct CaptureImportView: View {
             guard plan["decision"] as? String == "execute", let commands = plan["operations"] as? [[String: Any]],
                   commands.allSatisfy({ $0["kind"] as? String == (receipt ? "PURCHASE" : "ADD") }),
                   let list = ShoppingListProjection.read(try HouseholdVoiceRuntime.data(state)) else { throw AIClientError.invalidResponse }
+            parsedText = text
             rows = try commands.map { command in
                 guard let product = command["product"] as? [String: Any] else { throw AIClientError.invalidResponse }
                 let metadata = command["purchaseData"] as? [String: Any] ?? [:]
@@ -197,9 +223,17 @@ struct CaptureImportView: View {
             }
             evidence = commands.enumerated().map { ImportEvidence(lineID: String($0.offset), text: $0.element["evidenceText"] as? String ?? "") }
             notice = "AI results are editable drafts. No household operation has run yet."; await persist()
+            let grounded = commands.allSatisfy { command in
+                guard let product = command["product"] as? [String: Any], let name = product["name"] as? String, product["quantity"] is NSNull,
+                      let quote = command["evidenceText"] as? String, text.localizedCaseInsensitiveContains(name), quote.localizedCaseInsensitiveContains(name) else { return false }
+                for key in ["brand", "size", "unit", "location"] { if let value = product[key] as? String, !quote.localizedCaseInsensitiveContains(value) { return false } }
+                if let metadata = command["purchaseData"] as? [String: Any] { return metadata["unitPriceMinor"] is NSNull && metadata["totalMinor"] is NSNull && metadata["purchasedAt"] is NSNull }
+                return true
+            }
+            if autoSaveClearAI && grounded { save() }
         } catch { self.error = error.localizedDescription + " Your source and draft remain available; retry explicitly." }
     }
-    private func remove(_ id: UUID) { if let index = rows.firstIndex(where: { $0.id == id }) { rows.remove(at: index); evidence.remove(at: index) } }
+    private func remove(_ id: UUID) { if let index = rows.firstIndex(where: { $0.id == id }) { previousRows = rows; previousEvidence = evidence; rows.remove(at: index); evidence.remove(at: index); Task { await persist() } } }
     private func save() {
         do {
             guard !rows.isEmpty, rows.count == evidence.count else { throw ItemOperations.Failure.invalidInput }
@@ -210,6 +244,7 @@ struct CaptureImportView: View {
                 let updated = row
                 var command = try updated.command()
                 command["sourceKind"] = receipt ? "receipt" : "text"; command["sourceID"] = digest
+                if let amount = evidence[index].lineAmountMinor { command["lineAmountMinor"] = amount }
                 command["sourceLineID"] = evidence[index].lineID
                 command["sourceText"] = String(evidence[index].text.prefix(2000))
                 command["sourceImages"] = imageNames
@@ -217,6 +252,7 @@ struct CaptureImportView: View {
             }
             let message = try operations.executeHousehold(text: "", requestID: event, commands: commands)
             notice = message
+            rows = []; evidence = []; previousRows = nil; previousEvidence = nil
             busy = true
             Task {
                 defer { busy = false }
@@ -227,10 +263,10 @@ struct CaptureImportView: View {
     }
 }
 
-private struct ImportEvidence: Codable { var lineID: String; var text: String }
+private struct ImportEvidence: Codable { var lineID: String; var text: String; var lineAmountMinor: Int64? = nil }
 private struct ImportReview: Codable {
     var rows: [HouseholdEntryDraft]; var evidence: [ImportEvidence]
-    var merchant: String; var currency: String; var dateKnown: Bool; var purchaseDate: Date; var csv: Bool
+    var merchant: String; var currency: String; var dateKnown: Bool; var purchaseDate: Date; var csv: Bool; var finalAmounts: Bool? = nil
 }
 
 @MainActor

@@ -231,3 +231,4 @@ describe('end-to-end defensive responses', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 });
+it('server allowance endpoint reports verified Free quota without consuming an AI request or trusting client tier',async()=>{const h=harness('free');const response=await h.app.fetch(new Request('https://worker.test/v2/entitlements',{method:'POST',headers:{'Content-Type':'application/json','X-App-Secret':'test-secret','X-Device-ID':device,'X-App-Attest':'assertion','X-Tier':'pro'},body:'{}'}),h.env);expect(response.status).toBe(200);const body=await response.json() as any;expect(body.tier).toBe('free');expect(body.vision.remaining).toBe(body.vision.limit);expect(body.nl.remaining).toBe(body.nl.limit);});

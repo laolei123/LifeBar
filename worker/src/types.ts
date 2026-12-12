@@ -1,4 +1,5 @@
 export interface Env {
+  SHARED_LISTS?: DurableObjectNamespace;
   VOICE_PLANS?: DurableObjectNamespace;
   VOICE_PRIMARY_PROVIDER?: string;
   VOICE_GEMINI_MODEL?: string;

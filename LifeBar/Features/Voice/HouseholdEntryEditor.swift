@@ -22,6 +22,7 @@ struct HouseholdEntryEditor: View {
                     Toggle("I have checked this stock now", isOn: $draft.confirmStock)
                     Text("Older observations are not proof of current stock.").font(.footnote).foregroundStyle(.secondary)
                 }
+                if let evidence = draft.sourceEvidence { Section("Original import evidence") { Text(evidence).font(.caption) } }
                 if draft.isPurchase {
                     TextField("Store (optional)", text: $draft.merchant)
                     Picker("Currency for recorded prices", selection: $draft.currency) { ForEach(RecordedMoney.currencies, id: \.self) { Text($0).tag($0) } }

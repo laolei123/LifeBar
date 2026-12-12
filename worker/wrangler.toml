@@ -30,3 +30,12 @@ class_name = "VoicePlanCoordinator"
 [[migrations]]
 tag = "v2-voice-plans"
 new_sqlite_classes = ["VoicePlanCoordinator"]
+
+# Basic list collaboration is Free and independent of provider configuration.
+[[durable_objects.bindings]]
+name = "SHARED_LISTS"
+class_name = "SharedListCoordinator"
+
+[[migrations]]
+tag = "v3-shared-lists"
+new_sqlite_classes = ["SharedListCoordinator"]
