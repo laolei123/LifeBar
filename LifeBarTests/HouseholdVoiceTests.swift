@@ -112,4 +112,15 @@ final class HouseholdVoiceTests: XCTestCase {
         XCTAssertEqual(restored.id, item.id)
         XCTAssertEqual(restored.householdData, item.householdData)
     }
+    func testCheckedRowsDoNotAlsoAppearAsPendingShopping() throws {
+        let state: [String: Any] = ["revision": 2, "selectedListID": "groceries", "lists": [["id": "groceries", "name": "Groceries", "permission": "edit", "items": [
+            ["id": "pending", "name": "Milk", "status": "pending"],
+            ["id": "done", "name": "Bread", "status": "checked"]
+        ]]], "purchases": []]
+        let list = try XCTUnwrap(ShoppingListProjection.read(HouseholdVoiceRuntime.data(state)))
+        XCTAssertEqual(list.rows.map(\.id), ["pending"])
+        XCTAssertEqual(list.completed.map(\.id), ["done"])
+        XCTAssertTrue(list.purchases.isEmpty)
+    }
+
 }

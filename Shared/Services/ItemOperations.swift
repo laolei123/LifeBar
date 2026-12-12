@@ -642,7 +642,7 @@ final class ItemOperations {
         guard ["purchaseSummary", "priceComparisons", "duplicatePurchases", "exportList", "suggestions", "sharedList"].contains(method) else { throw Failure.invalidInput }
         return try HouseholdVoiceRuntime().call(method, arguments: [householdState()] + arguments)
     }
-    func executeHouseholdLLM(text: String, eventID: UUID, planningID: UUID, client: VoiceLLMClient, at now: Date = .now) async throws -> String {
+    func executeHouseholdLLM(text: String, eventID: UUID, planningID: UUID, client: VoiceLLMClient, at now: Date = .now, observedPlan: (([String: Any]) -> Void)? = nil) async throws -> String {
         if try hasApplied(eventID) { return "Already saved. No duplicate purchase was created." }
         refresh()
         let runtime = try HouseholdVoiceRuntime()
@@ -657,7 +657,9 @@ final class ItemOperations {
         let envelope = try HouseholdVoiceRuntime.object(response)
         guard let plan = envelope["plan"] as? [String: Any] else { throw Failure.invalidInput }
         // Re-read canonical records and revalidate revisions after the network await, before any write.
-        return try executeHousehold(text: text, requestID: eventID, at: now, plan: plan, planContext: minimized, expectedState: before)
+        let message = try executeHousehold(text: text, requestID: eventID, at: now, plan: plan, planContext: minimized, expectedState: before)
+        observedPlan?(plan)
+        return message
     }
     private func undoHousehold(_ log: OperationLog) throws -> Bool {
         guard let data = log.after else { throw Failure.invalidInput }

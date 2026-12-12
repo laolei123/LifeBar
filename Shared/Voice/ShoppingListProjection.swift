@@ -45,7 +45,7 @@ struct ShoppingListProjection {
             for key in ["name", "brand", "size", "quantity", "unit", "location"] { product[key] = value[key] ?? NSNull() }
             return Row(id: id, product: product, purchasedAt: value["purchasedAt"] as? String, metadata: value)
         }
-        let rows = items.filter { $0["status"] as? String != "purchased" }.compactMap(row)
+        let rows = items.filter { !["purchased", "checked"].contains($0["status"] as? String ?? "") }.compactMap(row)
         let purchases = (object["purchases"] as? [[String: Any]] ?? []).filter { $0["listID"] as? String == id }.reversed().compactMap(row)
         guard Set(rows.map(\.id) + purchases.map(\.id)).count == rows.count + purchases.count else { return nil }
         return ShoppingListProjection(id: id, title: name, revision: revision,

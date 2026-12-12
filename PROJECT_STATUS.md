@@ -1,6 +1,6 @@
-# Project status — continuous V1 source delivery
+# Project status — V1 usability optimization
 
-Updated 2026-12-12. Owner authorized continuous in-scope delivery without per-small-feature pauses; AGENTS.md and CURRENT_TASK.md reflect it. Four substantive stages have been implemented/synchronized after ba7f6a1. This file is a pre-push snapshot; final reply provides the exact verified GitHub SHA. No product/release acceptance.
+Updated 2026-12-12. Latest owner/reviewer assignment: 47748a1, CURRENT_TASK.md. Scope frozen, continuous optimization authorized. Shopping-first navigation and native editable voice results are source-integrated in this stage; 45 core tests/static checks pass, native build/runtime not available. REVIEW_REPORT.md remains independent. No release acceptance.
 
 | V1 module | Actual status |
 | --- | --- |
@@ -19,14 +19,21 @@ Updated 2026-12-12. Owner authorized continuous in-scope delivery without per-sm
 
 ## Evidence
 
-120 Worker + 45 portable core + 38 benchmark-tool tests pass (203 local tests). TypeScript/static contracts and Swift grammar for 64 files pass; 138 XCTest methods inventoried, not executed. Shared-page JS syntax and Wrangler local dry-run bundle pass. No actual cloud deployment/migration, live website/Apple/provider interoperability or iOS build/runtime.
+120 Worker + 45 portable core + 38 benchmark-tool tests pass (203 local tests). TypeScript/static contracts and Swift grammar for 64 files pass; 139 XCTest methods inventoried, not executed. Shared-page JS syntax and Wrangler local dry-run bundle pass. No actual cloud deployment/migration, live website/Apple/provider interoperability or iOS build/runtime.
 
 Stages already verified on GitHub: 0a0cdd3 (purchase/stock/reporting), 2def66f (capture/import), 6712bda (exports/suggestions/system surfaces). Current web/StoreKit/data-safety stage is the containing commit; exact final SHA is read back after push. All source stages preserve existing entities, IDs, evidence/assets/history and non-destructive compatibility. No sensitive user material or API key is included; no main merge/force/deletion.
 
 ## Release blockers / next
 
-- Real semantic calls **0**: configure secure Gemini/OpenAI secrets, accessible candidates/current rates and run the existing paired test under one USD 10 total ledger. No mock accuracy or winner.
+- Real semantic calls **0**: configure secure Gemini/OpenAI secrets, accessible candidates/current rates and run the existing paired test under confirmed free-only limits (USD 0 incremental paid budget). No mock accuracy or winner.
 - Owner has no Mac; environment lacks Swift/Xcode/XcodeGen/Simulator. Compilation, Swift XCTest, backed-up disk migration/reopen, physical voice/OCR, widgets/notifications and subscription sandbox remain mandatory.
 - Online shipping needs deployed Worker bindings plus a trusted App Attest/StoreKit verifier and secure app-proxy credential provisioning. No insecure bypass or pretend working service.
 - Owner must supply actual Apple team/App Store product/pricing/trial/legal settings and service/account access before release. No fee/deployment/account purchase was incurred or authorized by source completion.
 - Continue independent source review/fixes and live acceptance when prerequisites arrive. Within-scope independent work is authorized without repeated confirmation; major security/product decisions, destructive migration or extra cost still require owner input. The new AI entry stays disabled until release gates pass. REVIEW_REPORT.md remains independent.
+
+## Optimization progress
+
+- P0 navigation/results: source integrated; default shopping, separate stock/history, global input, secondary settings, native direct result correction and retry protection. Checked-row duplication fixed. Dynamic Type/VoiceOver/dark-mode/one-handed behavior uses native controls but still requires device validation.
+- Pending: independent transaction header totals, targeted receipt page replacement/printed-total review, ordinary automatic web-list publish/refresh and deployment/native acceptance.
+- Current optimization checks: 45 portable core tests and static/schema/Swift grammar pass. Historical 203-test delivery baseline above is not a claim that all were rerun for this UI stage. One new XCTest written, not run.
+- Provider inference calls remain 0. No-charge project/model eligibility must be explicitly established before any inference; earlier USD 10 allowance is superseded. No deployed service or native runtime acceptance.
