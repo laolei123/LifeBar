@@ -1,46 +1,66 @@
 # Project status
 
-Updated: 2026-12-12 UTC. **MVP-first M01 benchmark preparation completed; real API/model selection blocked on secure credentials/model/pricing; USD 10 total approved; entry disabled.**
+Updated: 2026-12-12 UTC. **Development candidate prepared; public synchronization pending the owner's confirmation of the concrete scope. No release acceptance. Voice entry disabled.**
 
-## Phase status
+## Exact repository state inspected
 
-| Phase | Status | Evidence and remaining gate |
-| --- | --- | --- |
-| Phase 0A | Completed, subject to independent document review | Seven audit/planning documents under docs/refactor; original audit was remote-snapshot-only |
-| Phase 0B | Completed; prior remote synchronization verified | Fresh clone and baseline preparation in commit bb2d00ccbd243ae34488e5fc7b71dc2cec1544d0; reconciliation report below |
-| Phase 0B.1 | Synchronization completed on 2026-12-07; acceptance pending | Remote/local hash equality verified at 3217d6a817182264759d09846f69fc538b81b428; no new push in the voice task |
-| Voice V1 (2026-12-10) | Acceptance REJECTED; preserved as historical evidence | Exposed old heldout is known data, not independent V2 acceptance |
-| Voice First V2 | Source integration prepared; real API acceptance still BLOCKED | Historical source candidate f0ddec1; no real semantic calls; see docs/voice/v2/LIVE_API_REPORT.md |
-| MVP-first M01 (current assignment) | Paired 300-case runner, durable shared budget and fixtures prepared; paid execution BLOCKED | USD 10 total approved. 38 new local tests + 108 Worker + 20 reducer tests pass; API attempts 0. Keys/model IDs/current rates missing. See docs/voice/mvp/VERIFICATION.md |
-| Phase 0C | Pending Mac compilation, testing and disk-migration verification | Not started or authorized by synchronization |
-| Phase 1 roadmap | Not accepted as complete | Owner authorized targeted voice implementation on 2026-12-10; this does not establish completion of earlier Mac/migration gates or any roadmap phase |
+- Checkout: /workspace/LifeBar; existing fresh-clone lineage, not reconciliation of unpushed work on another computer.
+- Branch: feat/household-shopping-assistant; origin: https://github.com/laolei123/LifeBar.git.
+- Latest implementation/test-preparation commit inspected: `10f7f748792037f829b64b878bb1e12c4574efdc` — test(voice): prepare budgeted MVP model comparison.
+- Freshly fetched remote branch: `3217d6a817182264759d09846f69fc538b81b428`. Before this documentation task the local branch was ahead 3, behind 0, with a clean working tree. No divergence.
+- This report is prepared before its documentation commit. The report/synchronization candidate is the commit containing this file; resolve its exact SHA with `git log -1 --format=%H -- PROJECT_STATUS.md DEV_REPORT.md`. The final GitHub SHA cannot be claimed until the push succeeds and is independently read back.
+- GitHub metadata confirms PUBLIC visibility. Public-scope approval is outstanding; no push, main merge, force push or branch deletion has occurred in this task. The already-public remote SHA above is not the latest local candidate.
 
-## Repository and coordination
+## Progress and actual functionality
 
-- Repository: https://github.com/laolei123/LifeBar
-- Development branch: `feat/household-shopping-assistant`; main is not a publication target for this task.
-- Verified source baseline: `90fb468e1ae5e39c4345c5c35ad1619c32a577a0` on refactor/mvp-simplification.
-- Working directory: `/workspace/LifeBar`, created as a fresh remote clone. Previously unpushed work on another machine remains unverified.
-- GitHub files coordinate owner assignments, planning/review assistance and implementation reports. [CURRENT_TASK.md](CURRENT_TASK.md) contains the only assignment; [REVIEW_REPORT.md](REVIEW_REPORT.md) records independent feedback, not self-acceptance.
-- Last verified remote synchronization was at 3217d6a817182264759d09846f69fc538b81b428 on 2026-12-07. This voice candidate is local only; no new push is authorized.
+| Component / phase | Actual state and evidence |
+| --- | --- |
+| Phase 0A audit | Documents completed; independent document review pending |
+| Phase 0B repository reconciliation | Verified fresh clone/baseline preparation completed; no proof of original-machine unpushed changes |
+| Phase 0B.1 prior synchronization | Completed historically at 3217d6a817182264759d09846f69fc538b81b428; newer development remains local |
+| Existing manual items, lifecycle and visual LifeBars | Preserved in RootView, ManualItemEditor, MVPItemService, LifecycleEngine and TimeLifeBar. Source includes expiration and recurring replacement cycles; native runtime refresh is not verified here |
+| Deterministic list/inventory execution | Shared/Voice/HouseholdVoice.js implements typed list/stock/purchase/date/query actions, atomic rollback, receipt replay and Undo; 20 local safety tests pass. This is portable JS behavior, not SwiftData runtime proof |
+| Offline limited interpreter | Retained and frozen; historical exposed heldout failed at 30/110 (27.3%). V2 known-data local baseline is 416/550 with 8 conservative severe flags; neither is real LLM or independent acceptance |
+| V2 plan/context validation | Shared/Voice/VoicePlanV2.js and Worker source implement structured schema/reference/permission checks and bounded context; local tests pass |
+| Gemini/OpenAI semantic providers | Actual HTTP/Structured Output code exists behind a common interface; only offline/mocked transport tests executed. No real model response or measured winner |
+| iOS voice/LLM integration | SpeechController, VoiceLLMClient, AppAttestAuthorizer, JavaScriptCore bridge, native shopping projection and ItemOperations adapter exist in source, uncompiled/unrun on iOS. Config.householdVoiceEnabled remains false |
+| Persistence and native Undo | Additive HouseholdWorkspace/item payload and snapshots/receipts exist in source; native transaction, disk migration, legacy-store reopen and native Undo not runtime-verified |
+| Worker auth/quota/planning receipts | Source and local unit tests exist; no deployed Worker, live Apple verifier or production entitlement verification |
+| M01 MVP comparison preparation | 300 unique agent-authored text cases in 30 scenario families, per-case isolated state; paired runner and shared USD 10 ledger implemented/tested locally. Not blind acceptance or 300 distinct scenario families; real comparison blocked |
+| Phase 0C / native release gates | Not completed: Mac build, Swift XCTest, actual migration and device tests unavailable |
+| V1 product delivery | Not completed. Source candidates and portable tests do not establish a shippable/chargeable app |
 
-## Planning references
+## Tests actually rerun in this synchronization task
 
-[Scope](docs/refactor/PRODUCT_SCOPE.md), [architecture](docs/refactor/ARCHITECTURE_PROPOSAL.md), [migration](docs/refactor/DATA_MIGRATION_PLAN.md), [roadmap](docs/refactor/IMPLEMENTATION_ROADMAP.md), [Phase 0B reconciliation](docs/refactor/PHASE_00B_RECONCILIATION.md) and [historical verification baseline](docs/refactor/VERIFICATION_BASELINE.md) remain authoritative planning/evidence references. Roadmap task labels are not automatic phase assignments.
+At source commit 10f7f748792037f829b64b878bb1e12c4574efdc, before documentation-only edits:
 
-## Known limitations and blockers
+- `npm --prefix worker run typecheck`: pass, Worker TypeScript check.
+- `npm --prefix worker test`: 108 passed in 7 files; mocked transports are excluded from semantic accuracy.
+- `node tests/voice/mvp-benchmark.test.mjs`: 38 passed; budget/restart/concurrent-process/cost/oracle/preflight tests, zero real model calls.
+- `node tests/voice/engine.test.cjs`: 20 passed, portable reducer/parser safety tests.
+- `python scripts/static_audit.py`, `python scripts/check_phase15_contracts.py`, `python scripts/check_mvp_contracts.py`: pass, static configuration/source assertions.
+- `PYTHONPATH=/tmp/lifebar-voice-python python scripts/check_swift_syntax.py`: grammar accepted 50 files; not Swift compilation. The 134 inventoried XCTest methods were not executed.
 
-- Linux environment has no Xcode/xcodebuild, XcodeGen, Swift compiler or xcrun/iOS Simulator. Mac/device compilation and runtime gates remain open.
-- Portable JS unit tests and corpus/SQLite checks were executed in the voice task; no iOS compilation, Swift XCTest, Simulator/device or actual SwiftData disk-migration test ran. See DEV_REPORT.md for measured failures.
-- Tree-sitter 0.27.0/tree-sitter-swift 0.7.4 were installed in /tmp for the voice task; grammar and static migration-contract scripts now pass. These do not prove runtime migration. Worker unit tests and TypeScript checking were executed; live service/authentication/deployment behavior remains unverified.
-- Branch-specific disk migration fixtures and hardware Speech/camera/App Attest/widget/notification behavior remain unverified.
-- Original-machine unpushed work is outside this checkout's evidence boundary. Fresh cloning does not reconcile it.
-- Independent document review and explicit owner acceptance remain pending. Final numeric tier policy and web hosting configuration remain decisions. Latest MVP assignment authorizes bounded delivery, but current paid validation is blocked and no service deployment has occurred.
+No compilation, unit-test execution or runtime verification of Swift/iOS, Simulator or physical device is claimed. No extra feature development or real paid API benchmarking was performed during synchronization.
 
-Next action: configure secure server keys, discover compatible candidate IDs and verify official rates; run the paired 300-case comparison within the already approved USD 10 total. Preserve its ledger and do not run older extra-budget single/fallback commands. These measurements remain blocked; no model is selected. Then adjudicate errors, use the bounded MVP delivery plan and obtain fresh independent acceptance after freeze. Do not enable the new entry or release the additive schema until corpus safety and Mac/device/disk-migration gates pass. No automatic next task is authorized.
+## Not yet developed / not integrated into this branch
 
-Current voice evidence: [report](docs/voice/VOICE_TEST_REPORT.md), [all failures](docs/voice/FAILURES.md), [integration and assumptions](docs/voice/README.md). Existing expiration tracking and automatically updating expiration/replacement LifeBars remain mandatory, per PRODUCT_SCOPE.md.
+- History-only/list-only purchase recording independent of current stock. Current PURCHASE creates an inventory batch; it does not satisfy the new optional-tracking/history distinction.
+- Native camera/photo-library/handwriting/text/other-app import; OCR/photo/receipt commit adapter and long-receipt multi-image merge. Older branches have reusable source; current Worker vision code alone is not the complete feature.
+- Cross-input purchase deduplication and one-tap ambiguous merge; current event receipts handle same-event replay only.
+- Actual purchase-history/price queries, strict same-specification historical price reporting, deduplicated monthly/yearly recorded purchase totals. Legacy estimated price fields are not an implemented purchase ledger.
+- Editable shared list websites, real family collaboration/permissions, list image/PDF/CSV/text export and printing.
+- Real reminder delivery. ReminderPolicy is a planner; an older branch's notification/widget code is not integration proof on this baseline.
+- Grounded household-history suggestions/learning. Supplied preferences/context and read-only SUGGEST commands alone are not a completed recommendation feature.
+- Production trial/StoreKit purchase/restore/Pro entitlement lifecycle. Quota code and development entitlement are not a validated subscription product.
+- Optional household cloud sync. Local persistence/source paths exist; new offline native behavior still needs device verification.
 
-Current V2 evidence: [actual API/model/cost blockers](docs/voice/v2/LIVE_API_REPORT.md), [annotation audit](docs/voice/v2/ANNOTATION_AUDIT.md), [independent acceptance requirements](docs/voice/v2/INDEPENDENT_ACCEPTANCE_SPEC.md). Provider/model defaults from legacy branches are not measured V2 winners. Old model/data/history/Undo and Feature Flag remain preserved; no release or push.
+## API, native testing and blockers
 
-Current MVP assignment: [scope](docs/refactor/PRODUCT_SCOPE.md), [small delivery tasks](docs/voice/mvp/MVP_DELIVERY_PLAN.md), [real API preflight](docs/voice/mvp/API_STATUS.json). Recorded historical prices and actual recorded monthly/yearly purchase totals are approved; budgeting/e-commerce remain excluded. Purchases currently create stock in the reducer: history-only/list-only handling is a known unfinished task, not a completed feature. All Swift/business source and feature flag were preserved in M01 preparation. No Phase 0C/Mac result or store migration success is inferred from portable tests.
+Gemini/OpenAI real semantic calls: **0**. Keys and explicit candidate model IDs are absent; current official rates are not verified. USD 10 TOTAL for the first paired round is approved; budget approval is no longer missing. No model accuracy, token/cost distribution, live model latency, fallback quality or primary selection exists. Do not count mock/local execution as AI success.
+
+Xcode/xcodebuild, XcodeGen, Swift compiler and xcrun/iOS Simulator are unavailable. Mac/iPhone, backed-up migration stores, live server/App Attest/verifier configuration and StoreKit sandbox validation remain required. Independent corpus annotation review and fresh acceptance after model/prompt/logic freeze remain pending. Expiration per purchase batch and automatically updating expiration/replacement-cycle LifeBars remain mandatory first-release features.
+
+Immediate synchronization gate: confirm the [public scope and historical artifacts](docs/workflow/PUBLICATION_REVIEW.md), then perform a normal development-branch push and compare GitHub/local final SHA. The pattern/metadata scan found no high-confidence secret, but cannot authorize publication or guarantee absence of all sensitive content.
+
+Next development task, after explicit acceptance: securely configure Gemini/OpenAI keys, discover compatible accessible candidates and verify rates; run the existing paired 300-case command within the SAME USD 10 total ledger. Fix measured semantic/matching/execution failures before dependent V1 work. Use [bounded MVP tasks](docs/voice/mvp/MVP_DELIVERY_PLAN.md), [scope](docs/refactor/PRODUCT_SCOPE.md), [migration plan](docs/refactor/DATA_MIGRATION_PLAN.md); no new architecture is introduced here. [REVIEW_REPORT.md](REVIEW_REPORT.md) remains reserved for independent acceptance.
