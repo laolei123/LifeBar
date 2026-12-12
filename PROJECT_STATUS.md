@@ -34,6 +34,8 @@ Stages already verified on GitHub: 0a0cdd3 (purchase/stock/reporting), 2def66f (
 ## Optimization progress
 
 - P0 navigation/results: source integrated; default shopping, separate stock/history, global input, secondary settings, native direct result correction and retry protection. Checked-row duplication fixed. Dynamic Type/VoiceOver/dark-mode/one-handed behavior uses native controls but still requires device validation.
-- Purchase totals: source-integrated optional transaction headers, grouped native editing, total-only structured plans, no header/line double counting, partial coverage and explicit link/merge primitives; 213 local tests pass. Pending: receipt metadata/page replacement/reconciliation UI, automatic web-list sync and live/native acceptance.
+- Purchase totals: source-integrated optional transaction headers, grouped native editing, total-only structured plans, no header/line double counting, partial coverage and explicit link/merge primitives; 213 local tests pass. Receipt review source now supports targeted page replacement/reorder/source Undo, conservative printed fields/total checks and same/separate/later reconciliation. Pending: automatic web-list sync and live/native acceptance.
 - Current optimization checks: 45 portable core tests and static/schema/Swift grammar pass. Historical 203-test delivery baseline above is not a claim that all were rerun for this UI stage. One new XCTest written, not run.
 - Provider inference calls remain 0. No-charge project/model eligibility must be explicitly established before any inference; earlier USD 10 allowance is superseded. No deployed service or native runtime acceptance.
+
+- Receipt optimization checks: 57 core + 122 Worker tests executed/pass; printed examples are synthetic, not OCR accuracy. Actual Photos/Camera/Open In/long-receipt interactions still require Mac/iPhone and representative real receipts. No universal share extension or arbitrary other-app data access exists.

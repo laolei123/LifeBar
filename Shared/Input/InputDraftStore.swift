@@ -4,6 +4,7 @@ struct InputDraftPage: Codable, Equatable, Identifiable, Sendable {
     var id: UUID
     var text: String
     var imageReference: String? = nil
+    var originalText: String? = nil
 }
 struct InputDraft: Codable, Equatable, Identifiable, Sendable {
     var id: UUID

@@ -88,3 +88,22 @@ test('header permissions, invalid totals and mixed-batch failures roll back all 
 test('legacy workspace gets additive header history without touching old item amounts',()=>{
  const s=exec(v.empty(),[{kind:'PURCHASE',product:p('milk'),currency:'USD',totalMinor:200,purchasedAt:'2026-12-05'}],'legacy').state;const old=JSON.parse(JSON.stringify(s));const r=exec(s,[{kind:'RECORD_TRANSACTION',currency:'USD',totalMinor:500,purchasedAt:'2026-12-05'}],'new').state;a.equal(v.purchaseSummary(r,'2026-12').totals.USD,700);a.deepEqual(r.purchases,old.purchases);a.deepEqual(run(r,'undo','undo-new').state.purchases,old.purchases);
 });
+
+test('receipt printed facts retain evidence and unknown fields without guessing a merchant or currency',()=>{
+ const x=v.receiptDetails(['STORE: Neighborhood Market\n12/05/2026\nUSD\nMILK 3.00\nSUBTOTAL 3.00\nDISCOUNT 1.00\nTAX 0.20\nTOTAL 2.20']);
+ a.equal(x.merchant,'Neighborhood Market');a.equal(x.purchasedAt,'2026-12-05');a.equal(x.totalMinor,220);a.equal(x.discountMinor,100);a.equal(x.taxMinor,20);a.equal(x.currency,'USD');a.equal(x.evidence.totalMinor[0],'TOTAL 2.20');
+ const unknown=v.receiptDetails(['WELCOME\nMILK $3.00\nTOTAL $3.00']);a.equal(unknown.merchant,null);a.equal(unknown.currency,null);a.equal(unknown.totalMinor,300);
+});
+test('conflicting printed totals/dates remain unknown; summary lines never become products',()=>{
+ const x=v.receiptDetails(['TOTAL 2.00\nTOTAL 3.00\n2026-12-05\n2026-12-06']);a.equal(x.totalMinor,null);a.equal(x.purchasedAt,null);a.ok(x.ambiguous.includes('totalMinor'));
+ a.equal(v.receiptDetails(['2026-02-30\nTOTAL -5.00']).purchasedAt,null);a.equal(v.receiptDetails(['TOTAL -5.00']).totalMinor,null);
+ const rows=v.importRows(['MILK 2.00\nMILK 2.00\nSUBTOTAL 4.00\nSALES TAX 0.20\nGRAND TOTAL 4.20\nCREDIT 4.20'],'receipt').rows;a.deepEqual(rows.map(x=>x.name),['MILK','MILK']);
+});
+test('receipt total check reports discrepancies without changing evidence or allocating item prices',()=>{
+ const facts={subtotalMinor:1000,discountMinor:100,taxMinor:50,totalMinor:950};const rows=[{lineAmountMinor:1000}];const before=JSON.stringify({facts,rows});const x=v.receiptCheck(facts,rows);a.equal(x.matches,true);a.match(x.warning,/differ/);a.equal(JSON.stringify({facts,rows}),before);
+ a.equal(v.receiptCheck({...facts,totalMinor:900},rows).matches,false);a.equal(v.receiptCheck({totalMinor:null},rows).printedTotalMinor,null);
+});
+test('reimporting receipt total and repeated item rows never doubles either total or lines',()=>{
+ const commands=[{kind:'RECORD_TRANSACTION',sourceKind:'receipt',sourceID:'long-receipt',currency:'USD',totalMinor:420,purchasedAt:'2026-12-05'},...[0,1].map(n=>({kind:'PURCHASE',product:p('milk'),sourceKind:'receipt',sourceID:'long-receipt',sourceLineID:'0:'+n,lineAmountMinor:200}))];
+ const s=exec(v.empty(),commands,'first').state,r=exec(s,commands,'again');a.equal(r.state.transactions.length,1);a.equal(r.state.purchases.length,2);a.equal(v.purchaseSummary(r.state,'2026-12').totals.USD,420);a.equal(r.status,'unchanged');
+});

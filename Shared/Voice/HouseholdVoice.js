@@ -212,7 +212,7 @@ function importRows(pages,mode='list',mergeOverlap=false){
  }
  const rows=[];
  for(const [index,raw]of lines.entries()){
-  if(mode==='receipt'&&/^(?:sub\s*total|total|tax|vat|change|cash|visa|mastercard|payment|discount|balance|amount due)\b/i.test(raw))continue;
+  if(mode==='receipt'&&/^(?:sub\s*total|grand total|total|sales tax|tax|vat|change|cash|visa|mastercard|amex|credit|debit|payment|tender|discount|savings|balance|amount (?:paid|due))\b/i.test(raw))continue;
   let name=mode==='list'?raw.replace(/^[-*•]\s+(?:\[[ xX]\]\s+)?/,''):raw,amount=null;
   if(mode==='receipt'){
    const match=raw.match(/^(.+?)\s+[$€£]?([0-9]+)\.([0-9]{2})\s*[A-Z]?$/);
@@ -224,6 +224,30 @@ function importRows(pages,mode='list',mergeOverlap=false){
  }
  if(rows.length>200)throw Error('Review this document in smaller batches (maximum 200 item rows)');
  return {rows,overlapRemoved,sourceLines:lines,warning:mode==='receipt'?'Local OCR line amounts are suggestions. Store, currency, date, quantity and specification need recorded evidence or direct editing.':null};
+}
+// Documentary field extraction only, not a natural-language intent parser.
+function receiptDetails(pages){
+ if(!Array.isArray(pages)||pages.length>30||pages.some(x=>typeof x!=='string'||x.length>50000))throw Error('Invalid receipt pages');
+ const found={merchant:[],purchasedAt:[],currency:[],subtotalMinor:[],discountMinor:[],taxMinor:[],totalMinor:[]},evidence={};
+ function add(field,value,line){if(value===null)return;found[field].push(value);if(!evidence[field])evidence[field]=[];evidence[field].push(line);}
+ for(const page of pages)for(const raw of page.split(/\r?\n/)){
+  const line=raw.trim();const store=line.match(/^(?:store|merchant)\s*:\s*(.{1,200})$/i);if(store)add('merchant',store[1].trim(),line);
+  const currency=line.match(/\b(USD|EUR|GBP|CAD|AUD|CNY|JPY)\b/);if(currency)add('currency',currency[1],line);
+  const printed=line.match(/^(subtotal|sub total|discount|savings|sales tax|tax|grand total|total paid|total|amount paid)\s*:?\s*(?:USD\s*)?[$€£]?\s*([0-9]+)\.([0-9]{2})\s*$/i);
+  if(printed){const label=printed[1].toLowerCase().replace(/ /g,''),field=['subtotal'].includes(label)?'subtotalMinor':['discount','savings'].includes(label)?'discountMinor':['tax','salestax'].includes(label)?'taxMinor':'totalMinor';const amount=Number(printed[2])*100+Number(printed[3]);if(Number.isSafeInteger(amount)&&amount<=1000000000000)add(field,amount,line);}
+  const date=line.match(/(?:^|\b)(20[0-9]{2})-([0-9]{2})-([0-9]{2})(?:\b|$)/)||line.match(/(?:^|\b)([0-9]{1,2})\/([0-9]{1,2})\/(20[0-9]{2})(?:\b|$)/);
+  if(date){const iso=date[0].includes('-')?[date[1],date[2],date[3]]:[date[3],date[1].padStart(2,'0'),date[2].padStart(2,'0')];const day=iso.join('-');if(Number.isFinite(Date.parse(day+'T00:00:00Z'))&&new Date(day+'T00:00:00Z').toISOString().slice(0,10)===day)add('purchasedAt',day,line);}
+ }
+ const fields={},ambiguous=[];for(const [k,v]of Object.entries(found)){const values=[...new Set(v)];fields[k]=values.length===1?values[0]:null;if(values.length>1)ambiguous.push(k);}
+ // Decimal receipt amounts cannot be interpreted as yen minor units.
+ if(fields.currency==='JPY')for(const k of ['subtotalMinor','discountMinor','taxMinor','totalMinor'])fields[k]=null;
+ return {...fields,evidence,ambiguous};
+}
+function receiptCheck(facts,rows){
+ const printed=Number.isSafeInteger(facts.totalMinor)?facts.totalMinor:null;
+ const known=rows.filter(x=>Number.isSafeInteger(x.lineAmountMinor)),sum=known.reduce((n,x)=>n+x.lineAmountMinor,0);
+ const arithmetic=[facts.subtotalMinor,facts.discountMinor,facts.taxMinor].every(Number.isSafeInteger)?facts.subtotalMinor-facts.discountMinor+facts.taxMinor:null;
+ return {printedTotalMinor:printed,lineSumMinor:known.length?sum:null,allLineAmountsKnown:known.length===rows.length&&rows.length>0,printedArithmeticMinor:arithmetic,matches:printed!==null&&arithmetic!==null?printed===arithmetic:null,warning:printed===null?'Printed total unknown; no total is invented.':arithmetic!==null&&printed!==arithmetic?'Printed totals differ. Keep the original figures; review the receipt.':known.length&&sum!==printed?'Item lines differ from the paid total; discounts, tax or missing lines may explain the difference. Nothing is allocated.':null};
 }
 function validPurchaseDate(value,now,timeZone='UTC'){
  if(typeof value!=='string'||!Number.isFinite(Date.parse(value)))return false;
@@ -431,5 +455,5 @@ function execute(input,commands,eventID,now){
  return {state:s,commands,status:changed?'applied':'unchanged',message:responses.join('\n')||(changed?'Saved. You can correct this or say undo.':'No changes.')};
 }
 function handle(state,text,eventID,now){try{return execute(state,interpret(state,text),eventID,now);}catch(e){return {state:copy(state),commands:[{kind:/Confirm destructive/.test(e.message)?'CONFIRM':'CLARIFY'}],status:'clarify',message:e.message};}}
-const api={empty,interpret,execute,handle,product,validateState,purchaseSummary,transactionCandidates,priceComparisons,duplicatePurchases,importRows,exportList,suggestions,sharedList};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
+const api={empty,interpret,execute,handle,product,validateState,purchaseSummary,transactionCandidates,priceComparisons,duplicatePurchases,importRows,receiptDetails,receiptCheck,exportList,suggestions,sharedList};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

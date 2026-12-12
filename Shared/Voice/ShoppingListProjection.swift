@@ -205,7 +205,7 @@ struct RecordedTransactionDraft: Identifiable {
         let store = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         var command: [String: Any] = ["kind": targetID == nil ? "RECORD_TRANSACTION" : "EDIT_TRANSACTION", "listID": listID,
             "targetID": targetID.map { $0 as Any } ?? NSNull(), "merchant": store.isEmpty ? NSNull() : store as Any,
-            "currency": currency, "totalMinor": amount.map { $0 as Any } ?? NSNull(),
+            "currency": currency.isEmpty ? NSNull() : currency as Any, "totalMinor": amount.map { $0 as Any } ?? NSNull(),
             "purchasedAt": hasDate ? (originalDate.flatMap(RecordedPurchaseDate.parse) == date ? (originalDate ?? RecordedPurchaseDate.civil(date)) : RecordedPurchaseDate.civil(date)) as Any : NSNull(),
             "subtotalMinor": try RecordedMoney.parse(subtotal, currency: currency).map { $0 as Any } ?? NSNull(),
             "discountMinor": try RecordedMoney.parse(discount, currency: currency).map { $0 as Any } ?? NSNull(),
