@@ -166,6 +166,46 @@ function validateState(s){
  if(s.purchases!==undefined&&!Array.isArray(s.purchases))throw Error('Invalid purchase history');
  const ids=new Set();for(const x of s.inventory.concat(...s.lists.map(l=>l.items),s.purchases||[])){if(!x.id||ids.has(x.id)||!x.name||x.quantity!==null&&x.quantity!==undefined&&(!Number.isFinite(x.quantity)||x.quantity<0))throw Error('Invalid entity');ids.add(x.id);}
 }
+function csvTable(text){
+ const records=[];let row=[],field='',quoted=false;
+ for(let i=0;i<text.length;i++){const c=text[i];if(c==='"'){if(quoted&&text[i+1]==='"'){field+='"';i++;}else if(!quoted&&field!=='')throw Error('Invalid quoted CSV field');else quoted=!quoted;}else if(c===','&&!quoted){row.push(field);field='';}else if((c==='\n'||c==='\r')&&!quoted){if(c==='\r'&&text[i+1]==='\n')i++;row.push(field);if(row.some(x=>x!==''))records.push(row);row=[];field='';}else field+=c;}
+ if(quoted)throw Error('Unclosed CSV quote');row.push(field);if(row.some(x=>x!==''))records.push(row);return records;
+}
+function importCSV(text){
+ const table=csvTable(text);if(!table.length)return {rows:[],overlapRemoved:0,sourceLines:[]};
+ const columns=table.shift().map(x=>x.replace(/^\uFEFF/,'').trim().toLowerCase());
+ const allowed=['name','brand','size','quantity','unit','location','merchant','currency','unit_price_minor','total_minor','purchased_at'];
+ if(!columns.includes('name')||new Set(columns).size!==columns.length||columns.some(x=>!allowed.includes(x)))throw Error('CSV needs a name column and supported item fields');
+ if(table.length>200)throw Error('Use up to 200 CSV items per import');
+ const rows=table.map((cells,index)=>{if(cells.length!==columns.length)throw Error('CSV column count differs');const x=Object.fromEntries(columns.map((k,i)=>[k,cells[i].trim()||null]));if(!x.name||x.name.length>200)throw Error('CSV item name missing');
+  const numeric=k=>{if(x[k]==null)return null;const n=Number(x[k]);if(!Number.isFinite(n)||n<0)throw Error('Invalid CSV quantity/price');return n;};
+  const r={name:x.name,brand:x.brand??null,size:x.size??null,quantity:numeric('quantity'),unit:x.unit??null,location:x.location??null,merchant:x.merchant??null,currency:x.currency??null,unitPriceMinor:numeric('unit_price_minor'),totalMinor:numeric('total_minor'),purchasedAt:x.purchased_at??null,sourceText:cells.join(' | '),sourceLineID:String(index)};
+  purchaseFields(r);if(r.purchasedAt!==null&&!Number.isFinite(Date.parse(r.purchasedAt)))throw Error('Invalid CSV purchase date');return r;
+ });return {rows,overlapRemoved:0,sourceLines:text.split(/\r?\n/)};
+}
+function importRows(pages,mode='list',mergeOverlap=false){
+ if(!Array.isArray(pages)||pages.length>30||pages.some(x=>typeof x!=='string'||x.length>50000)||!['list','receipt','csv'].includes(mode))throw Error('Use up to 30 text/image pages');
+ if(mode==='csv')return importCSV(pages.join('\n'));
+ let lines=[],origins=[],overlapRemoved=0;
+ for(const [pageIndex,page]of pages.entries()){const next=page.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);let overlap=0;
+  for(let n=Math.min(lines.length,next.length,40);n>=2;n--)if(mergeOverlap&&lines.slice(-n).join('\n')===next.slice(0,n).join('\n')){overlap=n;break;}
+  lines.push(...next.slice(overlap));origins.push(...next.slice(overlap).map((_,i)=>pageIndex+':'+(i+overlap)));overlapRemoved+=overlap;
+ }
+ const rows=[];
+ for(const [index,raw]of lines.entries()){
+  if(mode==='receipt'&&/^(?:sub\s*total|total|tax|vat|change|cash|visa|mastercard|payment|discount|balance|amount due)\b/i.test(raw))continue;
+  let name=mode==='list'?raw.replace(/^[-*•]\s+(?:\[[ xX]\]\s+)?/,''):raw,amount=null;
+  if(mode==='receipt'){
+   const match=raw.match(/^(.+?)\s+[$€£]?([0-9]+)\.([0-9]{2})\s*[A-Z]?$/);
+   if(!match||!/[A-Za-z\u00C0-\uFFFF]/.test(match[1]))continue;
+   name=match[1].trim();amount=Number(match[2])*100+Number(match[3]);if(!Number.isSafeInteger(amount)||amount>1000000000000)throw Error('Receipt amount exceeds supported range');
+  }
+  if(!name||name.length>200)continue;
+  rows.push({name,quantity:null,unit:null,brand:null,size:null,location:null,totalMinor:amount,sourceText:raw,sourceLineID:origins[index]});
+ }
+ if(rows.length>200)throw Error('Review this document in smaller batches (maximum 200 item rows)');
+ return {rows,overlapRemoved,sourceLines:lines,warning:mode==='receipt'?'Local OCR line amounts are suggestions. Store, currency, date, quantity and specification need recorded evidence or direct editing.':null};
+}
 function purchaseFields(command,previous={}) {
  const out={};
  for(const k of ['merchant','currency','unitPriceMinor','totalMinor','sourceKind','sourceID'])out[k]=k in command?command[k]:previous[k]??null;
@@ -174,6 +214,9 @@ function purchaseFields(command,previous={}) {
  for(const k of ['unitPriceMinor','totalMinor'])if(out[k]!==null&&(!Number.isSafeInteger(out[k])||out[k]<0||out[k]>1000000000000))throw Error('Invalid recorded amount');
  if((out.unitPriceMinor!==null||out.totalMinor!==null)&&out.currency===null)throw Error('Choose the recorded currency');
  if(out.sourceKind!==null&&!['manual','voice','receipt','photo','text','external'].includes(out.sourceKind))throw Error('Invalid input source');
+ if(command.sourceImages!==undefined){if(!Array.isArray(command.sourceImages)||command.sourceImages.length>30||command.sourceImages.some(x=>typeof x!=='string'||!/^[-a-zA-Z0-9]+\.jpg$/.test(x)))throw Error('Invalid local source image');out.sourceImages=copy(command.sourceImages);}
+ if(command.sourceText!==undefined){if(typeof command.sourceText!=='string'||command.sourceText.length>2000)throw Error('Invalid source text');out.sourceText=command.sourceText;}
+ if(command.sourceLineID!==undefined)out.sourceLineID=String(command.sourceLineID);
  if(out.sourceID!==null&&(typeof out.sourceID!=='string'||out.sourceID.length>200))throw Error('Invalid source identifier');
  return out;
 }
@@ -211,7 +254,7 @@ function execute(input,commands,eventID,now){
  if(input.receipts.includes(eventID))return {state:copy(input),commands:[],status:'replayed',message:'Already applied; no duplicate purchase.'};
  if(!Array.isArray(commands)||commands.length===0||commands.length>200)throw Error('Invalid proposal');
  if(commands.filter(c=>c?.kind==='REMOVE').length>1)throw Error('Batch removal requires explicit user confirmation');
- const purchaseKeys=new Set();for(const c of commands.filter(c=>c?.kind==='PURCHASE')){const p=c.product;if(!p)throw Error('Product required');const k=JSON.stringify([c.listID||input.selectedListID,key(p.name),p.brand??null,p.size??null,p.unit??null]);if(purchaseKeys.has(k))throw Error('Duplicate purchase in one operation');purchaseKeys.add(k);}
+ const purchaseKeys=new Set();for(const c of commands.filter(c=>c?.kind==='PURCHASE')){const p=c.product;if(!p)throw Error('Product required');const k=c.sourceKind==='receipt'&&typeof c.sourceLineID==='string'?JSON.stringify([c.sourceID,c.sourceLineID]):JSON.stringify([c.listID||input.selectedListID,key(p.name),p.brand??null,p.size??null,p.unit??null]);if(purchaseKeys.has(k))throw Error('Duplicate purchase in one operation');purchaseKeys.add(k);}
  const s=copy(input), before=business(s);let changed=false,serial=0,responses=[];
  const nextID=()=>eventID+':'+(++serial);
  for(const c of commands){
@@ -263,6 +306,11 @@ function execute(input,commands,eventID,now){
      s.context=c.kind==='REMOVE'?{}:{lastID:x.id,lastDomain:purchase?'purchase':'list'};changed=true;continue;
    }
    if(c.kind==='PURCHASE'){
+     if(c.sourceKind==='receipt'&&c.sourceID&&c.sourceLineID!==undefined){
+      const recorded=[...(s.purchases||[])];let duplicate=false;
+      while(recorded.length){const previous=recorded.pop();if(previous.sourceID===c.sourceID&&previous.sourceLineID===String(c.sourceLineID)){duplicate=true;break;}recorded.push(...(previous.mergedEvidence||[]));}
+      if(duplicate){responses.push('Receipt line was already imported; no duplicate purchase.');continue;}
+     }
      const p=c.product;const l=list(s);const matches=l.items.filter(x=>x.status!=='purchased'&&same(x,p));if(matches.length>1)throw Error('Which list row?');
      const row=matches[0];if(c.targetID&&(!row||row.id!==c.targetID))throw Error('Purchase specification mismatch');
      if(row){
@@ -306,5 +354,5 @@ function execute(input,commands,eventID,now){
  return {state:s,commands,status:changed?'applied':'unchanged',message:responses.join('\n')||(changed?'Saved. You can correct this or say undo.':'No changes.')};
 }
 function handle(state,text,eventID,now){try{return execute(state,interpret(state,text),eventID,now);}catch(e){return {state:copy(state),commands:[{kind:/Confirm destructive/.test(e.message)?'CONFIRM':'CLARIFY'}],status:'clarify',message:e.message};}}
-const api={empty,interpret,execute,handle,product,validateState,purchaseSummary,priceComparisons,duplicatePurchases};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
+const api={empty,interpret,execute,handle,product,validateState,purchaseSummary,priceComparisons,duplicatePurchases,importRows};root.HouseholdVoice=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

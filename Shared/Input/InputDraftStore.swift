@@ -1,10 +1,17 @@
 import Foundation
 
+struct InputDraftPage: Codable, Equatable, Identifiable, Sendable {
+    var id: UUID
+    var text: String
+    var imageReference: String? = nil
+}
 struct InputDraft: Codable, Equatable, Identifiable, Sendable {
     var id: UUID
     var method: InputMethod
     var text: String
     var imageReferences: [String] = []
+    var pages: [InputDraftPage]? = nil
+    var reviewData: Data? = nil
     var updatedAt: Date
 }
 /// Local atomic draft file. Save before network work, remove only after a successful local transaction.

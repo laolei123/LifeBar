@@ -52,9 +52,8 @@ struct ShoppingListProjection {
     }
 }
 
-@MainActor
-struct HouseholdEntryDraft: Identifiable {
-    let id = UUID()
+struct HouseholdEntryDraft: Identifiable, Codable {
+    var id = UUID()
     let targetID: String?
     let listID: String
     let revision: Int
@@ -74,8 +73,8 @@ struct HouseholdEntryDraft: Identifiable {
     var confirmStock = false
     var hasPurchaseDate: Bool
     var purchaseDate: Date
-    init(list: ShoppingListProjection, row: ShoppingListProjection.Row? = nil, isPurchase: Bool = false) {
-        targetID = row?.id; listID = list.id; revision = list.revision; self.isPurchase = isPurchase
+    init(list: ShoppingListProjection, row: ShoppingListProjection.Row? = nil, isPurchase: Bool = false, newRecord: Bool = false) {
+        targetID = newRecord ? nil : row?.id; listID = list.id; revision = list.revision; self.isPurchase = isPurchase
         name = row?.name ?? ""
         quantity = (row?.product["quantity"] as? NSNumber)?.stringValue ?? ""
         unit = row?.product["unit"] as? String ?? ""
@@ -89,6 +88,7 @@ struct HouseholdEntryDraft: Identifiable {
         let date = row?.purchasedAt.flatMap { ISO8601DateFormatter().date(from: $0) }
         hasPurchaseDate = date != nil; purchaseDate = date ?? .now
     }
+    @MainActor
     init(inventory: ItemSnapshot, list: ShoppingListProjection) throws {
         var data = try inventory.householdData.map(HouseholdVoiceRuntime.object) ?? [:]
         let record = try inventory.makeItem().lifecycleRecord()

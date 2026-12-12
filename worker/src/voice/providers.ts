@@ -2,7 +2,8 @@ import contract from '../../../Shared/Voice/VoicePlanV2.js';
 import { PROMPT_VERSION, SYSTEM_PROMPT } from './prompt.ts';
 export interface Usage { input: number | null; cached: number | null; output: number | null; reasoning: number | null }
 export interface Completion { plan: unknown; provider: 'gemini'|'openai'; model: string; reportedModel?: string | null; usage: Usage; latencyMs: number; requestID: string | null }
-export interface LLMProvider { readonly name: string; readonly model: string; propose(context: unknown, signal: AbortSignal): Promise<Completion> }
+export interface PlanImage { imageBase64:string; mimeType:'image/jpeg'|'image/png'|'image/webp' }
+export interface LLMProvider { readonly name: string; readonly model: string; propose(context: unknown, signal: AbortSignal, images?:PlanImage[]): Promise<Completion> }
 export class LLMError extends Error { constructor(public code: string, public retryable: boolean, public usage: Usage | null = null) { super(code); } }
 const count = (n: unknown): number | null => typeof n==='number'&&Number.isSafeInteger(n)&&n>=0?n:null;
 async function responseJSON(response: Response): Promise<any> {
@@ -16,9 +17,9 @@ async function responseJSON(response: Response): Promise<any> {
 export class GeminiLLM implements LLMProvider {
  readonly name='gemini';
  constructor(private key: string,readonly model: string,private http: typeof fetch=fetch){}
- async propose(context: unknown,signal: AbortSignal):Promise<Completion>{
+ async propose(context: unknown,signal: AbortSignal,images:PlanImage[]=[]):Promise<Completion>{
   if(!this.key||!this.model)throw new LLMError('GEMINI_NOT_CONFIGURED',false);
-  const start=performance.now();const response=await this.http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,{method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json','x-goog-api-key':this.key},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},contents:[{role:'user',parts:[{text:JSON.stringify(context)}]}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:contract.schema,maxOutputTokens:8192}})});
+  const start=performance.now();const response=await this.http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(this.model)}:generateContent`,{method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json','x-goog-api-key':this.key},body:JSON.stringify({systemInstruction:{parts:[{text:SYSTEM_PROMPT}]},contents:[{role:'user',parts:[{text:JSON.stringify(context)},...images.map(x=>({inlineData:{mimeType:x.mimeType,data:x.imageBase64}}))]}],generationConfig:{responseMimeType:'application/json',responseJsonSchema:contract.schema,maxOutputTokens:8192}})});
   const data=await responseJSON(response);const candidate=data.candidates?.[0];const u=data.usageMetadata||{};const usage={input:count(u.promptTokenCount),cached:count(u.cachedContentTokenCount),output:count(u.candidatesTokenCount),reasoning:count(u.thoughtsTokenCount)};
   if(candidate?.finishReason!=='STOP')throw new LLMError('GEMINI_INCOMPLETE_OR_REFUSED',true,usage);
   const text=candidate.content?.parts?.filter((p:any)=>!p.thought).map((p:any)=>p.text||'').join('');
@@ -29,9 +30,9 @@ export class GeminiLLM implements LLMProvider {
 export class OpenAILLM implements LLMProvider {
  readonly name='openai';
  constructor(private key:string,readonly model:string,private http:typeof fetch=fetch){}
- async propose(context:unknown,signal:AbortSignal):Promise<Completion>{
+ async propose(context:unknown,signal:AbortSignal,images:PlanImage[]=[]):Promise<Completion>{
   if(!this.key||!this.model)throw new LLMError('OPENAI_NOT_CONFIGURED',false);
-  const start=performance.now();const response=await this.http('https://api.openai.com/v1/chat/completions',{method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json',Authorization:`Bearer ${this.key}`},body:JSON.stringify({model:this.model,max_completion_tokens:8192,response_format:{type:'json_schema',json_schema:{name:'household_voice_plan_v2',strict:true,schema:contract.schema}},messages:[{role:'system',content:SYSTEM_PROMPT},{role:'user',content:JSON.stringify(context)}]})});
+  const start=performance.now();const response=await this.http('https://api.openai.com/v1/chat/completions',{method:'POST',redirect:'error',signal,headers:{'Content-Type':'application/json',Authorization:`Bearer ${this.key}`},body:JSON.stringify({model:this.model,max_completion_tokens:8192,response_format:{type:'json_schema',json_schema:{name:'household_voice_plan_v2',strict:true,schema:contract.schema}},messages:[{role:'system',content:SYSTEM_PROMPT},{role:'user',content:images.length?[{type:'text',text:JSON.stringify(context)},...images.map(x=>({type:'image_url',image_url:{url:'data:'+x.mimeType+';base64,'+x.imageBase64}}))]:JSON.stringify(context)}]})});
   const data=await responseJSON(response);const c=data.choices?.[0];const u=data.usage||{};const usage={input:count(u.prompt_tokens),cached:count(u.prompt_tokens_details?.cached_tokens),output:count(u.completion_tokens),reasoning:count(u.completion_tokens_details?.reasoning_tokens)};if(c?.finish_reason!=='stop'||c.message?.refusal)throw new LLMError('OPENAI_INCOMPLETE_OR_REFUSED',true,usage);
   let plan;try{plan=JSON.parse(c.message.content);}catch{throw new LLMError('INVALID_STRUCTURED_JSON',true,usage);}
   return {plan,provider:'openai',model:this.model,reportedModel:typeof data.model==='string'?data.model:null,usage,latencyMs:performance.now()-start,requestID:response.headers.get('x-request-id')};

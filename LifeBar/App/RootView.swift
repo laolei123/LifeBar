@@ -16,6 +16,8 @@ struct RootView: View {
     @State private var notice: String?
     @State private var feedback = 0
     @State private var locationFilter = ""
+    @State private var importPresented = false
+    @State private var incomingFile: URL?
     @AppStorage("mvp.haptics") private var haptics = true
     private var shopping: ShoppingListProjection? { ShoppingListProjection.read(householdWorkspaces.first?.payload) }
     private var service: MVPItemService { MVPItemService(container: context.container) }
@@ -32,6 +34,7 @@ struct RootView: View {
                     }
                     Button(Config.householdVoiceEnabled ? "Talk to your household assistant" : "Say or type a quick update", systemImage: "mic") { commandSheet = true }
                     if Config.householdVoiceEnabled { Button("Review lifecycle commands") { lifecycleCommandSheet = true } }
+                    Button("Import photo, receipt or text", systemImage: "camera") { incomingFile = nil; importPresented = true }
                     NavigationLink("Purchase history and recorded spending") { PurchaseHistoryView() }
                     Button("Add with a date") { prepareEditor(nil) }
                 } footer: { Text("A name is enough. Everything else can wait.") }
@@ -160,6 +163,8 @@ struct RootView: View {
                 }
             }
             .sensoryFeedback(.success, trigger: feedback)
+            .onOpenURL { url in incomingFile = url; importPresented = true }
+            .sheet(isPresented: $importPresented) { CaptureImportView(incomingURL: incomingFile) }
             .sheet(isPresented: $commandSheet) {
                 Group {
                     if Config.householdVoiceEnabled { HouseholdVoiceSheet { notice = "Household update handled." } }

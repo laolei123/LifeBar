@@ -34,11 +34,11 @@ actor VoiceLLMClient {
         let id = try SecureStore.deviceID() // preserve existing attested device/quota identity
         return VoiceLLMClient(origin: origin, appSecret: secret, authorizer: AppAttestAuthorizer(verificationURL: verifier, deviceID: id))
     }
-    func plan(body: Data) async throws -> Data {
+    func plan(body: Data, capture: Bool = false) async throws -> Data {
         guard origin.scheme == "https", origin.host != nil, origin.user == nil, origin.password == nil,
-              origin.query == nil, origin.fragment == nil, origin.path.isEmpty || origin.path == "/", body.count <= 128 * 1024 else { throw AIClientError.configuration }
-        let path = "/v2/voice/plan"
-        var request = URLRequest(url: origin.appendingPathComponent("v2/voice/plan"))
+              origin.query == nil, origin.fragment == nil, origin.path.isEmpty || origin.path == "/", body.count <= (capture ? 8 * 1024 * 1024 : 128 * 1024) else { throw AIClientError.configuration }
+        let path = capture ? "/v2/capture/plan" : "/v2/voice/plan"
+        var request = URLRequest(url: origin.appendingPathComponent(String(path.dropFirst())))
         request.httpMethod = "POST"; request.httpBody = body; request.timeoutInterval = 30
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(appSecret, forHTTPHeaderField: "X-App-Secret")

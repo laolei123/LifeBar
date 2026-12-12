@@ -3,7 +3,7 @@ import { visionRequest, contextFields } from './schemas';
 import { ApiError } from './types';
 
 export interface ImageInput { imageBase64: string; mimeType: 'image/jpeg' | 'image/png' | 'image/webp' }
-function validateImage(image: ImageInput): ImageInput {
+export function validateImage(image: ImageInput): ImageInput {
   if (image.imageBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(image.imageBase64))
     throw new ApiError(400, 'INVALID_IMAGE', 'Use canonical base64 without a data-URL prefix.');
   let bytes: string;

@@ -1,14 +1,16 @@
-# Development report — V1 history, stock and recorded purchase reporting
+# Development report — capture, editable imports and multi-page receipts
 
-Date: 2026-12-12. Starting synchronized baseline ba7f6a12d6c5a8da40c98b0b9ffc897b80982491. Continuous delivery is now authorized in CURRENT_TASK.md/AGENTS.md; independent review/release acceptance remains separate.
+Date: 2026-12-12. Starting synchronized stage 0a0cdd3e7f606ca2d0e1453a88ef95d65b9ddb5d. Continuous owner-authorized V1 delivery; no architecture/framework expansion.
 
-- Added optional merchant, currency, integer minor-unit unit price/paid amount and purchase date to existing purchase JSON. No new entity/schema or invented totals. Native purchase editor supports editing/clearing these fields.
-- Added direct inventory quantity/unit/brand/spec/location/qualitative-state editing and location filtering. Unconfirmed edits retain old confirmation time and show estimated/unknown evidence; date/LifeBar evidence is preserved.
-- Added monthly/yearly actual recorded item totals, separate currencies and excluded unknown-date/amount counts; no price-times-quantity amount is silently invented.
-- Added strict recorded price comparisons requiring matching name/brand/specification/unit/currency and known unit price/date. Unknown identity is not treated as identical.
-- Added simple cross-source duplicate candidates and explicit keep-first one-tap merge. Amounts are never summed; source evidence and full Undo are retained. Ambiguous candidates are not auto-merged. Pending ambiguous records remain visible until user resolves them.
-- Extended structured purchase metadata extraction/validation without expanding offline NLU rules. No direct model database access.
+- Selectively reused CameraController and the ImageProcessor actor from phase4; removed the old fallback that fabricated quantity=1/category/storage. Native camera, PhotosPicker, PDF/text/CSV Files, other-app Open In and user-initiated paste feed one editable import.
+- Apple Vision OCR supports printed/handwritten images as local text extraction. Bounded image processing normalizes orientation, strips metadata and stores protected local JPEG evidence. OCR is not semantic AI proof.
+- Reused protected atomic InputDraftStore with optional page/review payloads. Source pages, edits and image references survive draft recovery; one deterministic save/Undo commits the import. Purchases remain history-only.
+- Long receipts combine ordered pages. Exact boundary overlap removal requires the user's explicit toggle; genuine repeated product lines remain distinct. Item-line price parsing is basic local draft assistance, with unknown quantity/brand/spec/date retained. Tax/total headers do not become product purchases. No universal receipt/handwriting accuracy is claimed.
+- Stable image fingerprints + line IDs prevent repeated receipt lines from being imported again, including merged evidence; same-event replay also remains protected. Ambiguous cross-input duplicates use the existing explicit merge UI.
+- Added a real multimodal /v2/capture/plan path using the same Gemini/OpenAI providers, strict plans, authentication, quota and durable planning receipts. Images become actual inlineData/image_url parts. Changed-image retry conflicts are protected. AI output is an editable draft, never a database write; online entry remains gated with unverified AI.
 
-Executed: 111 Worker tests, 35 portable reducer/report tests, 38 benchmark-tool tests pass (184 local tests). Worker TypeScript, existing static/schema checks and Swift grammar parsing pass (52 files, 138 XCTest methods inventoried, not run). Native UI/Decimal formatting are source-only, not SDK compiled or device verified. Real semantic API calls remain 0; keys/models/pricing absent. Owner has no Mac; build/migration/device/StoreKit gates remain open. AI entry stays disabled.
+Executed: 114 Worker tests, 39 portable reducer/import/report tests, 38 benchmark-tool tests pass (191 local tests). TypeScript/static contracts and Swift grammar (55 files) pass. Mock HTTP tests verify image transport/auth/cache behavior only, never AI accuracy.
 
-Standing safety review, commit, development-branch push and final SHA read-back apply. No main merge/force/deployment or extra spend. Next authorized stage proceeds immediately: selective camera/Vision reuse, photo/text/app import and receipt drafts, followed by exports/reminders/widgets/sharing/subscriptions. No new architecture/report framework.
+Not executed: Swift/iOS compilation, camera/Photos/Vision/PDF/Open In/draft recovery on a device, real model recognition, disk migration. Owner has no Mac and provider keys are absent; real semantic API calls remain 0. No deployment, main merge, force push or extra paid call. Source stages are safety-scanned and synchronized; final SHA equality is read back externally.
+
+Next authorized stage continues immediately: image/PDF/CSV/text list sharing and printing, grounded suggestions, reminders/widgets, editable web sharing and StoreKit monthly/yearly flows. Real web hosting/auth and StoreKit/product configuration remain release dependencies, never fake completed integrations.

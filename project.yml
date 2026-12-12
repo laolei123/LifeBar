@@ -31,6 +31,14 @@ targets:
         buildPhase: resources
       - path: Shared/Voice/VoicePlanV2.js
         buildPhase: resources
+    info:
+      properties:
+        LSSupportsOpeningDocumentsInPlace: true
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Household import
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.plain-text, public.comma-separated-values-text, public.image, com.adobe.pdf]
     entitlements:
       path: LifeBar/LifeBar.entitlements
       properties:
