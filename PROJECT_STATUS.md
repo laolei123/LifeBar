@@ -1,41 +1,25 @@
 # Project status — V1 usability optimization
 
-Updated 2026-12-12. Latest owner/reviewer assignment: 47748a1, CURRENT_TASK.md. Scope frozen, continuous optimization authorized. Shopping-first navigation and native editable voice results are source-integrated in this stage; 45 core tests/static checks pass, native build/runtime not available. REVIEW_REPORT.md remains independent. No release acceptance.
+Updated 2026-12-12. CURRENT_TASK.md at 47748a1 assigns focused optimization of reviewed V1 source 7c338aa. Continuous in-scope work and safe development-branch synchronization remain authorized. REVIEW_REPORT.md is independent; no runtime/release acceptance is granted by implementation or Git synchronization.
 
-| V1 module | Actual status |
-| --- | --- |
-| Lists and household stock | Create/select/rename/reversible archive; check off independently of purchases; editable quantity/unit/brand/spec/location/stock evidence and location filter. Portable logic tested; native UI uncompiled |
-| Independent purchase history | Merchant, exact product/spec, optional unit price/paid amount/currency/date. Integer money; no stock/LifeBar inference. Direct corrections/delete/Undo source integrated |
-| Core edit/delete/Undo | Existing transactional snapshots/receipts preserved; list/stock/purchase edits, merges, archive and sync use common writer. Pre-save capture row Undo added. Native disk/runtime still unverified |
-| Photo/library/handwriting/text/app import | AVFoundation/Photos/Vision, protected recoverable drafts, PDF/text/CSV/Open In/paste and real gated multimodal provider path. No actual image/device/model quality claim |
-| Multi-image receipts | Ordered source pages, explicit boundary-overlap option, editable lines, original evidence retained. Raw line amounts do not become invented paid totals. Local parser is basic; real AI receipt acceptance pending |
-| Basic dedup/merge | Stable source/event/line fingerprints plus explicit cross-input merge preserving evidence. No complex automatic matching. Known-document reinterpretation fails closed |
-| Historical price comparison | Strict matching known name/brand/spec/unit/currency + recorded unit price/date; unknown variants excluded. Portable tests pass |
-| Monthly/yearly recorded spending | Actual recorded paid item totals only; currencies separate; unknown date/amount excluded; date-only months stable. Merge/Undo changes totals consistently |
-| LifeBars/reminders/widgets | Existing expiry/replacement engines retained. Native optional scheduling and WidgetKit/App Group target added; no device delivery/timeline or migration proof |
-| Static and editable list sharing | Text/CSV/PDF/image/print source + permissioned editable web backend/native publish/refresh/revoke. Free basic collaboration. Backend unit tests pass; not deployed or browser E2E verified |
-| Basic smart suggestions | Grounded recorded low/out and repeat-purchase ideas; adopt as plan, dismiss/ignore/Undo, never current-stock claims |
-| Trial / monthly/yearly Pro | StoreKit source flow + independent server-verified allowance readback. Actual products/prices/Apple verification/provisioning/legal configuration missing; no billing/subscription acceptance |
+## Delivered source stages
 
-## Evidence
+- 2dfedf845e9769322d233cc8f88360e9d8fb4bc9: default Shopping tab; separate At home/Purchases; global input/import; secondary settings/themes/Pro. Native editable voice results, deletion/Undo and retry identity protection. Fixed checked items also appearing pending.
+- 08b7728232beeaa75379af0ccab22ba7c65d5d37: additive workspace purchase headers/total-only recording, grouped corrections/confirmed deletion/Undo, known header total counted once, partial coverage/separate currencies, explicit receipt-link/merge primitives. Inventory/LifeBars remain independent. General structured-model contract extended; offline grammar unchanged.
+- dce067e26a3baa64158b4fb1ab8ecb5892482a16: receipt page replace/reorder/source Undo, retained OCR/image evidence, conservative printed-field extraction and total check, same/separate/later reconciliation. Camera/Photos/screenshots/Files/file Open In/text paste source routes; no universal share extension/arbitrary other-app data access.
+- Containing commit: ordinary shared-list automatic publish and visible/foreground polling, bounded retries/offline preservation, explicit conflicts/exact bulk confirmation and lost-response readback. Browser page retains unsaved edits and updates when idle. Existing permission/revision/Undo backend reused; no deployment performed. Exact current SHA is verified after push and supplied in the final response.
 
-120 Worker + 45 portable core + 38 benchmark-tool tests pass (203 local tests). TypeScript/static contracts and Swift grammar for 64 files pass; 139 XCTest methods inventoried, not executed. Shared-page JS syntax and Wrangler local dry-run bundle pass. No actual cloud deployment/migration, live website/Apple/provider interoperability or iOS build/runtime.
+Existing product functionality remains in source: stock/list-only use, expiry/replacement LifeBars and optional reminders/widget, strict identical-product price comparison, recorded monthly/yearly spending, suggestions, static exports/printing, editable web lists, Free allowance and StoreKit monthly/yearly purchase/restore flows. These are source-integrated, not blanket runtime-verified features. Existing SwiftData entities/IDs, assets/evidence, historical workspace/log compatibility and common Undo remain; no destructive migration or new local database entity.
 
-Stages already verified on GitHub: 0a0cdd3 (purchase/stock/reporting), 2def66f (capture/import), 6712bda (exports/suggestions/system surfaces). Current web/StoreKit/data-safety stage is the containing commit; exact final SHA is read back after push. All source stages preserve existing entities, IDs, evidence/assets/history and non-destructive compatibility. No sensitive user material or API key is included; no main merge/force/deletion.
+## Actual evidence
 
-## Release blockers / next
+219 current local tests pass: 124 Worker, 57 portable deterministic core, 38 benchmark-tool tests. TypeScript, existing static/schema/contract checks, Swift grammar for 64 files and browser-script syntax pass. Wrangler local dry-run bundle passes. Source comparison confirms interpret() unchanged from 7c338aa. Security review is local pattern/history/diff inspection, not a guarantee from an external scanner. No secrets/private household examples included.
 
-- Real semantic calls **0**: configure secure Gemini/OpenAI secrets and establish exact no-charge project/model eligibility before any inference; do not run the historical paid paired runner (USD 0 incremental paid budget). No mock accuracy or winner.
-- Owner has no Mac; environment lacks Swift/Xcode/XcodeGen/Simulator. Compilation, Swift XCTest, backed-up disk migration/reopen, physical voice/OCR, widgets/notifications and subscription sandbox remain mandatory.
-- Online shipping needs deployed Worker bindings plus a trusted App Attest/StoreKit verifier and secure app-proxy credential provisioning. No insecure bypass or pretend working service.
-- Owner must supply actual Apple team/App Store product/pricing/trial/legal settings and service/account access before release. No fee/deployment/account purchase was incurred or authorized by source completion.
-- Continue independent source review/fixes and live acceptance when prerequisites arrive. Within-scope independent work is authorized without repeated confirmation; major security/product decisions, destructive migration or extra cost still require owner input. The new AI entry stays disabled until release gates pass. REVIEW_REPORT.md remains independent.
+139 Swift XCTest methods are inventoried but NOT run. No Swift compiler, Xcode, XcodeGen, Simulator or owner Mac is available. UI compilation/accessibility/one-handed/dark-mode behavior, actual device speech/OCR/camera, long real receipts/import routes, exports/print, reminders/widget delivery, disk migration/reopen and StoreKit sandbox remain unverified. Backend memory-storage tests are not deployed two-client browser/native acceptance.
 
-## Optimization progress
+## Blockers and next
 
-- P0 navigation/results: source integrated; default shopping, separate stock/history, global input, secondary settings, native direct result correction and retry protection. Checked-row duplication fixed. Dynamic Type/VoiceOver/dark-mode/one-handed behavior uses native controls but still requires device validation.
-- Purchase totals: source-integrated optional transaction headers, grouped native editing, total-only structured plans, no header/line double counting, partial coverage and explicit link/merge primitives; 213 local tests pass. Receipt review source now supports targeted page replacement/reorder/source Undo, conservative printed fields/total checks and same/separate/later reconciliation. Pending: automatic web-list sync and live/native acceptance.
-- Current optimization checks: 45 portable core tests and static/schema/Swift grammar pass. Historical 203-test delivery baseline above is not a claim that all were rerun for this UI stage. One new XCTest written, not run.
-- Provider inference calls remain 0. No-charge project/model eligibility must be explicitly established before any inference; earlier USD 10 allowance is superseded. No deployed service or native runtime acceptance.
-
-- Receipt optimization checks: 57 core + 122 Worker tests executed/pass; printed examples are synthetic, not OCR accuracy. Actual Photos/Camera/Open In/long-receipt interactions still require Mac/iPhone and representative real receipts. No universal share extension or arbitrary other-app data access exists.
+- Real inference calls: 0; no model accuracy/winner/token-cost/latency result. Current incremental paid budget is USD 0, superseding the earlier USD 10. Exact provider/project/model no-charge eligibility without paid spillover must be established before any inference. Do not use the historical paid runner. Secure keys are still absent; no chat/source/log key entry.
+- Release needs actual Worker bindings/deployment and trusted App Attest/StoreKit verification plus secure app-credential provisioning, Apple team/products/prices/trial/legal settings and Mac/iPhone access. No permissive auth bypass, account purchase, deployment or paid request performed. AI production flag remains false.
+- Independently review these concrete changes and resolve observed build/runtime/core-flow issues once real/native service access is available. Do not add unrelated features, architecture or a new benchmark framework. Missing live prerequisites block those acceptance checks, not independent fixes within CURRENT_TASK.md.
+- Only feat/household-shopping-assistant is synchronized. No main merge, force push or branch deletion. Final response reports the remote/local SHA readback; the containing report is written before that push.

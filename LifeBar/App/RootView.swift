@@ -30,6 +30,7 @@ struct RootView: View {
             TabView(selection: $section) {
                 List {
                     if let list = shopping {
+                        WebListSharingView(listID: list.id, compact: true).id(list.id)
                         Section {
                             HStack {
                                 TextField("Add to your list", text: $name).submitLabel(.done).onSubmit(saveName)

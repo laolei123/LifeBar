@@ -80,12 +80,57 @@ export async function handleSharing(request:Request,env:Env,verifier?:AppleVerif
 
 function webPage(){
  const nonce=token();
- const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>LifeBar shared shopping list</title><style>body{font:18px system-ui;max-width:42rem;margin:2rem auto;padding:1rem}input,button{font:inherit;margin:.3rem}li{margin:.6rem 0}#message{white-space:pre-wrap}</style><h1 id="title">Shared shopping list</h1><p>Checking an item does not create inventory or a purchase record.</p><p id="message"></p><ul id="items"></ul><form id="add" hidden><input id="name" aria-label="New item" maxlength="200" required><button>Add item</button></form><button id="refresh">Refresh list</button><button id="undo">Undo last change</button><script nonce="${nonce}">
-const id=location.pathname.split('/').pop(),key=new URLSearchParams(location.hash.slice(1)).get('token'),message=document.querySelector('#message');let snapshot,saving=false;
-async function load(){try{const response=await fetch('/v2/shared-lists/'+id,{headers:{Authorization:'Bearer '+key},cache:'no-store'});const body=await response.json();if(!response.ok)throw Error(body.error||'Could not load list');snapshot=body;render();message.textContent=body.canEdit?'You can edit this list.':'Read-only list.';}catch(error){message.textContent=error.message;}}
-function render(){document.querySelector('#title').textContent=snapshot.title;const list=document.querySelector('#items');list.replaceChildren();document.querySelector('#add').hidden=!snapshot.canEdit;document.querySelector('#undo').disabled=!snapshot.canUndo;for(const row of snapshot.items){const li=document.createElement('li'),check=document.createElement('input');check.type='checkbox';check.checked=row.checked;check.disabled=!snapshot.canEdit;check.ariaLabel='Check off '+row.name;check.onchange=()=>save(snapshot.items.map(x=>x.id===row.id?{...x,checked:check.checked}:x));li.append(check);const name=document.createElement('input');name.value=row.name;name.maxLength=200;name.disabled=!snapshot.canEdit;name.ariaLabel='Item name';name.onchange=()=>save(snapshot.items.map(x=>x.id===row.id?{...x,name:name.value}:x));li.append(name);for(const field of ['quantity','unit','brand','size','location']){const input=document.createElement('input');input.value=row[field]===null?'':String(row[field]);input.placeholder=field+' (optional)';input.ariaLabel=field;input.maxLength=200;input.disabled=!snapshot.canEdit;input.onchange=()=>{let value=input.value.trim()||null;if(field==='quantity'&&value!==null){value=Number(value);if(!Number.isFinite(value)||value<0){message.textContent='Use a nonnegative quantity or leave it unknown.';return;}}save(snapshot.items.map(x=>x.id===row.id?{...x,[field]:value}:x));};li.append(input);}if(snapshot.canEdit){const remove=document.createElement('button');remove.textContent='Delete';remove.onclick=()=>save(snapshot.items.filter(x=>x.id!==row.id));li.append(remove);}list.append(li);}}
-async function save(items){if(saving)return false;saving=true;const controls=[...document.querySelectorAll('input,button')],disabled=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);let success=false;try{const response=await fetch('/v2/shared-lists/'+id,{method:'PUT',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({revision:snapshot.revision,document:{title:snapshot.title,items}})});const body=await response.json();if(!response.ok)throw Error(body.error||'Could not save');snapshot=body;success=true;message.textContent='Saved.';return true;}catch(error){message.textContent=error.message+' Your input is retained. Refresh before retrying a conflict.';return false;}finally{saving=false;controls.forEach((x,i)=>{if(x.isConnected)x.disabled=disabled[i];});if(success)render();}}
-document.querySelector('#add').onsubmit=async event=>{event.preventDefault();const field=document.querySelector('#name');if(!field.value.trim())return;const ok=await save([...snapshot.items,{id:crypto.randomUUID(),name:field.value.trim(),brand:null,size:null,quantity:null,unit:null,location:null,checked:false}]);if(ok)field.value='';};document.querySelector('#refresh').onclick=load;document.querySelector('#undo').onclick=async()=>{try{const response=await fetch('/v2/shared-lists/'+id+'/undo',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify({revision:snapshot.revision})});const body=await response.json();if(!response.ok)throw Error(body.error);snapshot=body;render();message.textContent='Undone.';}catch(error){message.textContent=error.message;}};load();
+ const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>LifeBar shared shopping list</title><style>body{font:18px system-ui;max-width:42rem;margin:2rem auto;padding:1rem}input,button{font:inherit;margin:.3rem}li{margin:.6rem 0}#message{white-space:pre-wrap}</style><h1 id="title">Shared shopping list</h1><p>Checking an item does not create inventory or a purchase record.</p><p id="message"></p><ul id="items"></ul><form id="add" hidden><input id="name" aria-label="New item" maxlength="200" required><button>Add item</button></form><button id="refresh">Refresh list</button><button id="retry" hidden>Retry unsaved changes</button><button id="undo">Undo last change</button><script nonce="${nonce}">
+const id=location.pathname.split('/').pop(),key=new URLSearchParams(location.hash.slice(1)).get('token'),message=document.querySelector('#message');
+let snapshot,draft=[],saving=false,loading=false,dirty=false,failures=0,editVersion=0,pendingAddID=null;
+const newName=document.querySelector('#name'),retry=document.querySelector('#retry');
+async function request(method='GET',body,path=''){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ try{const response=await fetch('/v2/shared-lists/'+id+path,{method,headers:{Authorization:'Bearer '+key,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,cache:'no-store',signal:controller.signal});const value=await response.json();if(!response.ok)throw Error(value.error||'Sharing unavailable');return value;}finally{clearTimeout(timer);}
+}
+async function load(force=false){
+ if(saving||loading||!force&&(dirty||newName.value.trim()||document.activeElement?.tagName==='INPUT'||failures>=3))return;
+ loading=true;const version=editVersion;
+ try{const value=await request();if(editVersion!==version){message.textContent='Your edit is kept. Save it before refreshing.';return;}snapshot=value;draft=structuredClone(value.items);dirty=false;failures=0;if(force){newName.value="";pendingAddID=null;}render();message.textContent=value.canEdit?'Up to date. Changes share automatically.':'Read-only list. Updates refresh automatically.';}
+ catch(error){failures++;message.textContent=error.message+' Local edits are kept. '+(failures>=3?'Use Refresh to retry.':'Will retry shortly.');}
+ finally{loading=false;}
+}
+function change(id,field,value){draft=draft.map(x=>x.id===id?{...x,[field]:value}:x);dirty=true;save();}
+function render(){
+ document.querySelector('#title').textContent=snapshot.title;const list=document.querySelector('#items');list.replaceChildren();document.querySelector('#add').hidden=!snapshot.canEdit;document.querySelector('#undo').disabled=!snapshot.canUndo;retry.hidden=!dirty;
+ for(const row of draft){
+  const li=document.createElement('li'),check=document.createElement('input');check.type='checkbox';check.checked=row.checked;check.disabled=!snapshot.canEdit;check.ariaLabel='Check off '+row.name;check.onchange=()=>change(row.id,'checked',check.checked);li.append(check);
+  const name=document.createElement('input');name.value=row.name;name.maxLength=200;name.required=true;name.disabled=!snapshot.canEdit;name.ariaLabel='Item name';name.onchange=()=>change(row.id,'name',name.value.trim());li.append(name);
+  for(const field of ['quantity','unit','brand','size','location']){
+   const input=document.createElement('input');input.value=row[field]===null?'':String(row[field]);input.placeholder=field+' (optional)';input.ariaLabel=field;input.maxLength=200;input.disabled=!snapshot.canEdit;
+   if(field==='quantity'){input.type='number';input.min='0';input.step='any';}
+   input.onchange=()=>{let value=input.value.trim()||null;if(field==='quantity'&&value!==null){value=Number(value);if(!Number.isFinite(value)||value<0){dirty=true;message.textContent='Use a nonnegative quantity or leave it unknown.';return;}}change(row.id,field,value);};li.append(input);
+  }
+  if(snapshot.canEdit){const remove=document.createElement('button');remove.textContent='Delete';remove.onclick=()=>{draft=draft.filter(x=>x.id!==row.id);dirty=true;save();};li.append(remove);}list.append(li);
+ }
+}
+async function save(){
+ if(saving||!snapshot?.canEdit)return false;
+ if([...document.querySelectorAll('#items input')].some(x=>!x.reportValidity()))return false;
+ saving=true;const sent=structuredClone(draft),controls=[...document.querySelectorAll('input,button')],disabled=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);let success=false;
+ try{const value=await request('PUT',{revision:snapshot.revision,document:{title:snapshot.title,items:sent}});snapshot=value;draft=structuredClone(value.items);dirty=false;failures=0;success=true;if(pendingAddID&&draft.some(x=>x.id===pendingAddID)){newName.value='';pendingAddID=null;}message.textContent='Saved.';return true;}
+ catch(error){dirty=true;message.textContent=error.message+' Your edits are retained. Retry checks whether they already saved; refresh to resolve a conflict.';retry.hidden=false;return false;}
+ finally{saving=false;controls.forEach((x,i)=>{if(x.isConnected)x.disabled=disabled[i];});if(success)render();}
+}
+async function retryChanges(){
+ if(saving||loading||!snapshot)return;loading=true;
+ try{const value=await request();if(JSON.stringify({title:value.title,items:value.items})===JSON.stringify({title:snapshot.title,items:draft})){snapshot=value;dirty=false;if(pendingAddID&&value.items.some(x=>x.id===pendingAddID)){newName.value='';pendingAddID=null;}render();message.textContent='Already saved. No duplicate change.';return;}if(value.revision!==snapshot.revision){message.textContent='Both copies changed. Your edits are kept. Refresh to use the web version, or keep editing for a manual correction.';return;}}
+ catch(error){message.textContent=error.message;return;}finally{loading=false;}
+ await save();
+}
+document.addEventListener('input',()=>{editVersion++;dirty=true;});
+document.querySelector('#add').onsubmit=async event=>{event.preventDefault();if(!snapshot||!newName.value.trim())return;if(pendingAddID&&draft.some(x=>x.id===pendingAddID)){draft=draft.map(x=>x.id===pendingAddID?{...x,name:newName.value.trim()}:x);}else{pendingAddID=crypto.randomUUID();draft.push({id:pendingAddID,name:newName.value.trim(),brand:null,size:null,quantity:null,unit:null,location:null,checked:false});}dirty=true;render();const ok=await save();if(ok)newName.value='';};
+document.querySelector('#refresh').onclick=()=>{if((dirty||newName.value.trim())&&!confirm('Replace unsaved inputs with the latest shared list?'))return;failures=0;load(true);};
+retry.onclick=retryChanges;
+document.querySelector('#undo').onclick=async()=>{if(saving||loading||!snapshot)return;if((dirty||newName.value.trim())&&!confirm('Discard unsaved edits and undo the latest shared change?'))return;saving=true;const controls=[...document.querySelectorAll('input,button')],disabled=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);let success=false;try{const value=await request('POST',{revision:snapshot.revision},'/undo');snapshot=value;draft=structuredClone(value.items);dirty=false;pendingAddID=null;newName.value='';success=true;message.textContent='Undone.';}catch(error){message.textContent=error.message;}finally{saving=false;controls.forEach((x,i)=>{if(x.isConnected)x.disabled=disabled[i];});if(success)render();}};
+setInterval(()=>{if(document.visibilityState==='visible')load();},10000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){failures=0;load();}});
+load();
 </script></html>`;
  return new Response(html,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':`default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'`}});
 }
